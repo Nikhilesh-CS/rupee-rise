@@ -264,7 +264,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final bannerDismissed = ref.watch(updateBannerDismissedProvider);
 
     final screenHeight = MediaQuery.sizeOf(context).height;
-    final heroHeight = (screenHeight * 0.50).clamp(290.0, 440.0);
+    final topSpacing = (screenHeight * 0.08).clamp(32.0, 84.0);
 
     return Scaffold(
       backgroundColor: AppColors.onyx,
@@ -325,38 +325,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        HeroHeader(
-                          eyebrow: 'Welcome, $memberName',
-                          title: AppConfig.appName,
-                          subtitle: AppConfig.tagline,
-                          height: heroHeight,
-                          bottomPadding: 96,
-                        ),
-                        Positioned(
-                          left: 20,
-                          right: 20,
-                          bottom: -86,
-                          child: EntranceMotion(
-                            child: FloatingMotion(
-                              child: _StatsGlassCard(
-                                totalSaved: totalSaved,
-                                remaining: remaining,
-                                completed: completed,
-                                fraction: fraction,
-                                isLaunched: isLaunched,
-                                daysUntilLaunch: daysUntilLaunch,
-                                isOffline: isOffline,
-                                pendingSync: pendingSync,
-                              ),
-                            ),
+                    HeroGlassLayout(
+                      eyebrow: 'Welcome, $memberName',
+                      title: AppConfig.appName,
+                      subtitle: AppConfig.tagline,
+                      topSpacing: topSpacing,
+                      headerToCardGap: 28,
+                      cardOverlap: 108,
+                      card: EntranceMotion(
+                        child: FloatingMotion(
+                          child: _StatsGlassCard(
+                            totalSaved: totalSaved,
+                            remaining: remaining,
+                            completed: completed,
+                            fraction: fraction,
+                            isLaunched: isLaunched,
+                            daysUntilLaunch: daysUntilLaunch,
+                            isOffline: isOffline,
+                            pendingSync: pendingSync,
                           ),
                         ),
-                      ],
+                      ),
                     ),
-                    const SizedBox(height: 108),
+                    const SizedBox(height: 22),
                     if (updateInfo != null)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),

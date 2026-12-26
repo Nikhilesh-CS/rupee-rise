@@ -17,7 +17,7 @@ class SignInScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isBusy = ref.watch(signInBusyProvider);
     final screenHeight = MediaQuery.sizeOf(context).height;
-    final heroHeight = (screenHeight * 0.56).clamp(320.0, 500.0);
+    final topSpacing = (screenHeight * 0.14).clamp(48.0, 128.0);
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -26,100 +26,89 @@ class SignInScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                HeroHeader(
-                  eyebrow: '2027 Invite-Only Challenge',
-                  title: AppConfig.appName,
-                  subtitle: AppConfig.tagline,
-                  height: heroHeight,
-                  bottomPadding: 96,
-                ),
-                Positioned(
-                  left: 20,
-                  right: 20,
-                  bottom: -84,
-                  child: EntranceMotion(
-                    child: GlassCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+            HeroGlassLayout(
+              eyebrow: '2027 Invite-Only Challenge',
+              title: AppConfig.appName,
+              subtitle: AppConfig.tagline,
+              topSpacing: topSpacing,
+              headerToCardGap: 32,
+              cardOverlap: 108,
+              card: EntranceMotion(
+                child: GlassCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Row(
-                            children: [
-                              Text(
-                                'MEMBER ACCESS',
-                                style: textTheme.labelSmall?.copyWith(
-                                  color: AppColors.subHeaderOnDark,
-                                ),
-                              ),
-                              const Spacer(),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.cyberYellow,
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadii.pill,
-                                  ),
-                                ),
-                                child: Text(
-                                  'INVITE ONLY',
-                                  style: textTheme.labelSmall?.copyWith(
-                                    color: AppColors.onyx,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
                           Text(
-                            'Sign in with Google, then the owner adds you.',
+                            'MEMBER ACCESS',
+                            style: textTheme.labelSmall?.copyWith(
+                              color: AppColors.subHeaderOnDark,
+                            ),
+                          ),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.cyberYellow,
+                              borderRadius: BorderRadius.circular(
+                                AppRadii.pill,
+                              ),
+                            ),
+                            child: Text(
+                              'INVITE ONLY',
+                              style: textTheme.labelSmall?.copyWith(
+                                color: AppColors.onyx,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Sign in with Google, then the owner adds you.',
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: AppColors.white,
+                        ),
+                      ),
+                      if (errorMessage != null) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0x2EF87171),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0x66F87171)),
+                          ),
+                          child: Text(
+                            errorMessage!,
                             style: textTheme.bodyMedium?.copyWith(
                               color: AppColors.white,
                             ),
                           ),
-                          if (errorMessage != null) ...[
-                            const SizedBox(height: 12),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: const Color(0x2EF87171),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: const Color(0x66F87171),
-                                ),
-                              ),
-                              child: Text(
-                                errorMessage!,
-                                style: textTheme.bodyMedium?.copyWith(
-                                  color: AppColors.white,
-                                ),
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 18),
-                          PillButton(
-                            label: isBusy
-                                ? 'Signing in...'
-                                : 'Continue with Google',
-                            icon: Icons.login_rounded,
-                            isLoading: isBusy,
-                            onPressed: () => ref
-                                .read(authGateProvider.notifier)
-                                .signInWithGoogle(),
-                          ),
-                        ],
+                        ),
+                      ],
+                      const SizedBox(height: 18),
+                      PillButton(
+                        label: isBusy
+                            ? 'Signing in...'
+                            : 'Continue with Google',
+                        icon: Icons.login_rounded,
+                        isLoading: isBusy,
+                        onPressed: () => ref
+                            .read(authGateProvider.notifier)
+                            .signInWithGoogle(),
                       ),
-                    ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
-            const SizedBox(height: 112),
+            const SizedBox(height: 28),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Text(

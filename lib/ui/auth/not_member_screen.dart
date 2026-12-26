@@ -39,73 +39,70 @@ class NotMemberScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const HeroHeader(
+            HeroGlassLayout(
               eyebrow: 'Invite Only',
               title: 'Ask the owner to add you',
               subtitle: 'Share your user ID below so you can be approved.',
-              bottomPadding: 84,
-            ),
-            Transform.translate(
-              offset: const Offset(0, -40),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: EntranceMotion(
-                  child: GlassCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'YOUR USER ID',
-                          style: textTheme.labelSmall?.copyWith(
-                            color: AppColors.subHeaderOnDark,
+              topSpacing: 48,
+              headerToCardGap: 28,
+              cardOverlap: 180,
+              card: EntranceMotion(
+                child: GlassCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'YOUR USER ID',
+                        style: textTheme.labelSmall?.copyWith(
+                          color: AppColors.subHeaderOnDark,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.charcoal,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppColors.gray),
+                        ),
+                        child: SelectableText(
+                          user.uid,
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: AppColors.white,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.2,
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: AppColors.charcoal,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: AppColors.gray),
-                          ),
-                          child: SelectableText(
-                            user.uid,
-                            style: textTheme.bodyMedium?.copyWith(
-                              color: AppColors.white,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        PillButton(
-                          label: 'Copy user ID',
-                          icon: Icons.copy_rounded,
-                          onPressed: () => _copyUid(context),
-                        ),
-                        const SizedBox(height: 12),
-                        PillButton(
-                          label: 'Check again',
-                          icon: Icons.refresh_rounded,
-                          variant: PillButtonVariant.black,
-                          onPressed: () => ref
-                              .read(authGateProvider.notifier)
-                              .recheckMembership(),
-                        ),
-                        const SizedBox(height: 12),
-                        PillButton(
-                          label: 'Sign out',
-                          variant: PillButtonVariant.outline,
-                          onPressed: () =>
-                              ref.read(authGateProvider.notifier).signOut(),
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 16),
+                      PillButton(
+                        label: 'Copy user ID',
+                        icon: Icons.copy_rounded,
+                        onPressed: () => _copyUid(context),
+                      ),
+                      const SizedBox(height: 12),
+                      PillButton(
+                        label: 'Check again',
+                        icon: Icons.refresh_rounded,
+                        variant: PillButtonVariant.black,
+                        onPressed: () => ref
+                            .read(authGateProvider.notifier)
+                            .recheckMembership(),
+                      ),
+                      const SizedBox(height: 12),
+                      PillButton(
+                        label: 'Sign out',
+                        variant: PillButtonVariant.outline,
+                        onPressed: () =>
+                            ref.read(authGateProvider.notifier).signOut(),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
+            const SizedBox(height: 20),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
               child: Text(
