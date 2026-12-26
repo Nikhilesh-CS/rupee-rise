@@ -22,7 +22,7 @@ if (hasReleaseKeystore) {
 android {
     namespace = "com.rupeerise.app"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    ndkVersion = "27.0.12077973"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
