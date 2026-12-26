@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RupeeRise — Start at Rs 1. Rise to Rs 66,795.</title>
+    <meta
+      name="description"
+      content="RupeeRise is an invite-only 2027 savings challenge. Save Rs 1 to Rs 365 in any order across 365 days, paying directly through your own UPI app."
+    />
+    <meta name="theme-color" content="#FDE047" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="config.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div id="intro" class="intro" role="dialog" aria-label="RupeeRise intro animation">
+      <button id="intro-skip" class="intro-skip" type="button">Skip</button>
+      <div class="intro-stage">
+        <div class="intro-coin" aria-hidden="true">₹</div>
+        <div class="intro-wordmark">RupeeRise</div>
+      </div>
+      <div class="intro-wave" aria-hidden="true"></div>
+    </div>
+
+    <header class="hero">
+      <div class="hero-inner">
+        <p class="eyebrow">2027 Savings Challenge · Invite Only</p>
+        <h1>Start at Rs 1.<br />Rise to Rs 66,795.</h1>
+        <p class="subtitle">
+          365 days, Rs 1 to Rs 365, paid in any order directly inside your own UPI app.
+        </p>
+      </div>
+    </header>
+
+    <div class="hero-card-wrap">
+      <section class="glass-card" aria-label="Challenge status and live counter">
+        <div class="card-top">
+          <span class="label" id="counter-label">People rising</span>
+          <span class="pill-badge" id="status-badge">Starts 1 Jan 2027</span>
+        </div>
+        <p class="hero-stat" id="member-count">Invite-only</p>
+        <p class="card-caption" id="countdown-text">
+          Starts 1 Jan 2027 · Checking days remaining...
+        </p>
+      </section>
+    </div>
+
+    <main class="content">
+      <section class="privacy-callout" aria-label="Privacy promise">
+        <p class="label label-yellow">Privacy promise</p>
+        <p>
+          We never store your UPI ID, your money or your bank details on our servers.
+          Your UPI ID stays only on your phone. RupeeRise only tracks which days you ticked.
+          Your payment happens in your own UPI app.
+        </p>
+      </section>
+
+      <section class="section" aria-labelledby="purpose-heading">
+        <p class="label">The challenge</p>
+        <h2 id="purpose-heading">Simple daily savings for 2027</h2>
+        <p class="body-copy">
+          RupeeRise is a savings challenge for 2027. Day 1 you save Rs 1, day 2 Rs 2, and so on
+          up to Rs 365 on day 365. Pay any day in any order. By 31 December 2027 you have saved
+          Rs 66,795. Launches 1 January 2027.
+        </p>
+      </section>
+
+      <section class="section" aria-labelledby="how-heading">
+        <p class="label">How it works</p>
+        <h2 id="how-heading">Four steps, zero bank access</h2>
+        <ol class="steps-grid">
+          <li class="step-card">
+            <span class="step-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="8" r="4"></circle>
+                <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"></path>
+              </svg>
+            </span>
+            <p class="step-num">Step 1</p>
+            <h3>Sign in with Google</h3>
+            <p>Open the app, sign in, and share your user ID with the owner to get invited.</p>
+          </li>
+          <li class="step-card">
+            <span class="step-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="10" width="16" height="10" rx="2"></rect>
+                <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+              </svg>
+            </span>
+            <p class="step-num">Step 2</p>
+            <h3>Save your own UPI ID once</h3>
+            <p>It stays encrypted on your phone only and is never sent to any server.</p>
+          </li>
+          <li class="step-card">
+            <span class="step-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3v12"></path>
+                <path d="m7 10 5 5 5-5"></path>
+                <path d="M5 20h14"></path>
+              </svg>
+            </span>
+            <p class="step-num">Step 3</p>
+            <h3>Tap a day and pay in your UPI app</h3>
+            <p>Android opens PhonePe, Google Pay, Paytm, or any installed UPI app with the amount ready.</p>
+          </li>
+          <li class="step-card">
+            <span class="step-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 6 9 17l-5-5"></path>
+              </svg>
+            </span>
+            <p class="step-num">Step 4</p>
+            <h3>Confirm it and the day ticks</h3>
+            <p>Only your explicit Yes marks the day paid. Undo is always available if you tap by mistake.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section download-section" id="download" aria-labelledby="download-heading">
+        <p class="label label-yellow">Android APK</p>
+        <h2 id="download-heading">Get RupeeRise</h2>
+        <p class="body-copy">
+          Sign in with Google inside the app, then the owner adds you. There is no sign-up form
+          on this page and nothing is collected here.
+        </p>
+
+        <p class="privacy-repeat">
+          We never store your UPI ID, your money or your bank details on our servers.
+          Your UPI ID stays only on your phone. RupeeRise only tracks which days you ticked.
+          Your payment happens in your own UPI app.
+        </p>
+
+        <div class="download-actions">
+          <a
+            id="download-link"
+            class="pill-button pill-yellow is-disabled"
+            aria-disabled="true"
+            rel="noopener noreferrer"
+          >
+            Download APK (Android)
+          </a>
+          <a
+            id="release-page-link"
+            class="pill-button pill-outline is-hidden"
+            rel="noopener noreferrer"
+          >
+            View GitHub Release
+          </a>
+        </div>
+
+        <p class="download-note" id="release-status">
+          The direct APK link and checksum activate once the first signed GitHub Release is published.
+        </p>
+
+        <div class="checksum-box">
+          <span class="label">SHA-256 checksum</span>
+          <code id="sha256-value">Published alongside each signed GitHub Release APK</code>
+        </div>
+
+        <div class="sideload-help">
+          <h3>Installing the APK on Android</h3>
+          <p class="body-copy">
+            Because RupeeRise is distributed outside the Play Store, Android displays an
+            "unknown app" warning for sideloaded APKs. That warning appears for every app
+            downloaded directly from a browser or GitHub Release.
+          </p>
+          <ol>
+            <li>Tap <strong>Download APK</strong> and wait for <code>RupeeRise.apk</code> to finish downloading.</li>
+            <li>Open the downloaded file from your browser or Files app.</li>
+            <li>When prompted, tap <strong>Settings</strong> and turn on <strong>Allow from this source</strong> for your browser.</li>
+            <li>Go back, tap <strong>Install</strong>, then open RupeeRise and sign in with Google.</li>
+            <li>Optional integrity check: compare the file hash using <code>sha256sum RupeeRise.apk</code> against the SHA-256 shown above and on the GitHub Release page.</li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section privacy-footer" id="privacy" aria-labelledby="privacy-heading">
+        <p class="label">Privacy &amp; data</p>
+        <h2 id="privacy-heading">Exactly what is stored</h2>
+        <div class="privacy-grid">
+          <div class="info-card">
+            <h3>Stored online (Firestore)</h3>
+            <ul>
+              <li>Your Google display name (1–30 characters).</li>
+              <li>Your "Show my progress" switch (OFF by default).</li>
+              <li>The list of day numbers you ticked (1–365).</li>
+              <li>Last-updated timestamp.</li>
+            </ul>
+            <p class="card-foot">Nothing else. Sharing stays off unless you turn it on.</p>
+          </div>
+          <div class="info-card">
+            <h3>Stored only on your phone</h3>
+            <ul>
+              <li>Your destination UPI ID and account name (encrypted storage).</li>
+              <li>Any pending payment confirmation while switching apps.</li>
+              <li>Your local daily reminder time (optional, off by default).</li>
+            </ul>
+            <p class="card-foot">Never uploaded to Firestore or any other server.</p>
+          </div>
+          <div class="info-card">
+            <h3>Export &amp; delete your data</h3>
+            <ul>
+              <li>Export your ticked days anytime as JSON from <strong>Profile → Export my data</strong>.</li>
+              <li>Clear your online progress, hide sharing, wipe local phone storage, and sign out from <strong>Profile → Clear my data &amp; sign out</strong>.</li>
+              <li>Ask the owner to permanently remove your Firestore document and member entry.</li>
+            </ul>
+            <p class="card-foot">This page uses no trackers, no analytics, and no cookies.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>RupeeRise tracks your savings. Your payment happens in your UPI app.</p>
+    </footer>
+  </body>
+</html>

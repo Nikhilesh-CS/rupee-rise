@@ -1,0 +1,107 @@
+name: Deploy Firebase (Rules & Hosting)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "firestore.rules"
+      - "firestore.indexes.json"
+      - "firebase.json"
+      - "public/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  verify-rules:
+    name: Verify Firestore rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: firebase_tests/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+      - working-directory: firebase_tests
+        run: npm ci
+      - run: >-
+          ./firebase_tests/node_modules/.bin/firebase emulators:exec
+          --only firestore
+          --project demo-rupeerise
+          "npm --prefix firebase_tests test"
+
+  verify-landing:
+    name: Verify landing page
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: |
+          node --check public/config.js
+          node --check public/app.js
+          node scripts/check_landing.mjs
+
+  deploy:
+    name: Deploy to production (approval required)
+    needs: [verify-rules, verify-landing]
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: firebase_tests/package-lock.json
+
+      - name: Validate deployment configuration
+        env:
+          FIREBASE_PROJECT_ID_PROD: ${{ vars.FIREBASE_PROJECT_ID_PROD }}
+          FIREBASE_SERVICE_ACCOUNT_PROD: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PROD }}
+        run: |
+          if [ -z "$FIREBASE_PROJECT_ID_PROD" ]; then
+            echo "::error::Missing repository/environment variable: FIREBASE_PROJECT_ID_PROD"
+            exit 1
+          fi
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT_PROD" ]; then
+            echo "::error::Missing secret: FIREBASE_SERVICE_ACCOUNT_PROD"
+            exit 1
+          fi
+
+      - name: Install Firebase CLI
+        working-directory: firebase_tests
+        run: npm ci
+
+      - name: Write service account key to runner temp directory
+        env:
+          FIREBASE_SERVICE_ACCOUNT_PROD: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PROD }}
+        run: |
+          umask 077
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_PROD" > "$RUNNER_TEMP/firebase-sa.json"
+
+      - name: Deploy Firestore rules, indexes & Hosting
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+          FIREBASE_PROJECT_ID_PROD: ${{ vars.FIREBASE_PROJECT_ID_PROD }}
+        run: >-
+          ./firebase_tests/node_modules/.bin/firebase deploy
+          --only firestore:rules,firestore:indexes,hosting
+          --project "$FIREBASE_PROJECT_ID_PROD"
+          --non-interactive
+
+      - name: Remove temporary service account key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firebase-sa.json"

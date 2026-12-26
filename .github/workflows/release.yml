@@ -1,0 +1,143 @@
+name: Release Android APK
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build signed APK & publish release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate required signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required secret: $name"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .flutter-version
+          cache: true
+
+      - name: Restore optional Firebase client configuration
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          FIREBASE_OPTIONS_DART_BASE64: ${{ secrets.FIREBASE_OPTIONS_DART_BASE64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+          fi
+          if [ -n "$FIREBASE_OPTIONS_DART_BASE64" ]; then
+            printf '%s' "$FIREBASE_OPTIONS_DART_BASE64" | base64 --decode > lib/firebase_options.dart
+          fi
+
+      - name: Decode release keystore and configure signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=${ANDROID_KEYSTORE_PASSWORD}
+          keyPassword=${ANDROID_KEY_PASSWORD}
+          keyAlias=${ANDROID_KEY_ALIAS}
+          storeFile=upload-keystore.jks
+          EOF
+
+      - name: Install dependencies (enforcing lockfile)
+        run: flutter pub get --enforce-lockfile
+
+      - name: Verify formatting, analysis & tests before release
+        run: |
+          dart format --output=none --set-exit-if-changed lib test
+          flutter analyze --fatal-infos --fatal-warnings
+          flutter test
+
+      - name: Build obfuscated signed APK with split debug symbols
+        run: |
+          flutter build apk --release \
+            --obfuscate \
+            --split-debug-info=build/app/outputs/symbols \
+            --dart-define=GITHUB_REPO="${{ github.repository }}"
+
+      - name: Package APK, SHA-256 checksum & debug symbols
+        id: pkg
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/RupeeRise.apk
+          (cd dist && sha256sum RupeeRise.apk > RupeeRise.apk.sha256)
+          tar -czf "dist/debug-symbols-${TAG}.tar.gz" -C build/app/outputs/symbols .
+          SHA256="$(awk '{print $1}' dist/RupeeRise.apk.sha256)"
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.pkg.outputs.tag }}"
+          SHA256="${{ steps.pkg.outputs.sha256 }}"
+          cat > dist/release-notes.md <<EOF
+          ## RupeeRise ${TAG}
+
+          **Start at Rs 1. Rise to Rs 66,795.**
+
+          ### Install
+          1. Download \`RupeeRise.apk\` below.
+          2. Verify SHA-256 checksum before installing:
+             \`\`\`
+             ${SHA256}
+             \`\`\`
+          3. Allow your browser to install unknown apps when prompted by Android.
+
+          ### Privacy reminder
+          RupeeRise never stores your UPI ID, bank details, or payment results on any server.
+          EOF
+          gh release create "${TAG}" \
+            dist/RupeeRise.apk \
+            dist/RupeeRise.apk.sha256 \
+            "dist/debug-symbols-${TAG}.tar.gz" \
+            --title "RupeeRise ${TAG}" \
+            --notes-file dist/release-notes.md \
+            --verify-tag
+
+      - name: Clean up sensitive signing and config files
+        if: always()
+        run: |
+          rm -f android/app/upload-keystore.jks android/key.properties
+          rm -f android/app/google-services.json
+          rm -f lib/firebase_options.dart

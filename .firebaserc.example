@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "default": "demo-rupeerise",
+    "dev": "demo-rupeerise",
+    "prod": "REPLACE_WITH_PROD_FIREBASE_PROJECT_ID"
+  }
+}
