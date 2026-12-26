@@ -85,22 +85,34 @@ void main() {
     expect(find.text('Continue with Google'), findsOneWidget);
   });
 
-  testWidgets('unauthenticated user is routed to Sign in screen', (
-    tester,
-  ) async {
-    final authRepo = FakeAuthRepository();
-    addTearDown(authRepo.dispose);
-    final membershipRepo = FakeMembershipRepository(const MembershipDenied());
+  testWidgets(
+    'unauthenticated user is routed to Sign in and button is hittable',
+    (tester) async {
+      var signInTapped = 0;
+      final authRepo = FakeAuthRepository(
+        signInHandler: () async {
+          signInTapped++;
+          return null;
+        },
+      );
+      addTearDown(authRepo.dispose);
+      final membershipRepo = FakeMembershipRepository(const MembershipDenied());
 
-    await tester.pumpWidget(
-      buildApp(authRepo: authRepo, membershipRepo: membershipRepo),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        buildApp(authRepo: authRepo, membershipRepo: membershipRepo),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text(AppConfig.appName), findsOneWidget);
-    expect(find.text('Continue with Google'), findsOneWidget);
-    expect(find.text(AppConfig.privacyNote), findsOneWidget);
-  });
+      expect(find.text(AppConfig.appName), findsOneWidget);
+      expect(find.text(AppConfig.tagline), findsOneWidget);
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text(AppConfig.privacyNote), findsOneWidget);
+
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pumpAndSettle();
+      expect(signInTapped, 1);
+    },
+  );
 
   testWidgets('non-member sees Ask the owner to add you with copy button', (
     tester,

@@ -80,91 +80,88 @@ class _UpiSetupScreenState extends ConsumerState<UpiSetupScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const HeroHeader(
+            HeroGlassLayout(
               eyebrow: 'One-Time Setup',
               title: 'Add your UPI ID',
               subtitle: AppConfig.deviceOnlyNote,
-              bottomPadding: 80,
-            ),
-            Transform.translate(
-              offset: const Offset(0, -36),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: EntranceMotion(
-                  child: GlassCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'DESTINATION UPI ID',
-                          style: textTheme.labelSmall?.copyWith(
-                            color: AppColors.subHeaderOnDark,
-                          ),
+              topSpacing: 48,
+              headerToCardGap: 28,
+              cardOverlap: 220,
+              card: EntranceMotion(
+                child: GlassCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'DESTINATION UPI ID',
+                        style: textTheme.labelSmall?.copyWith(
+                          color: AppColors.subHeaderOnDark,
                         ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _upiController,
-                          keyboardType: TextInputType.emailAddress,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          textInputAction: TextInputAction.next,
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: AppColors.white,
-                          ),
-                          decoration: _fieldDecoration(
-                            hint: 'example: number@jio',
-                            errorText: _error,
-                          ),
-                          onChanged: (_) {
-                            if (_error != null) {
-                              setState(() => _error = null);
-                            }
-                          },
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _upiController,
+                        keyboardType: TextInputType.emailAddress,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        textInputAction: TextInputAction.next,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: AppColors.white,
                         ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'ACCOUNT NAME (SHOWN IN UPI APP)',
-                          style: textTheme.labelSmall?.copyWith(
-                            color: AppColors.subHeaderOnDark,
-                          ),
+                        decoration: _fieldDecoration(
+                          hint: 'example: number@jio',
+                          errorText: _error,
                         ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _nameController,
-                          textInputAction: TextInputAction.done,
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: AppColors.white,
-                          ),
-                          decoration: _fieldDecoration(
-                            hint: 'Your savings account name',
-                          ),
-                          onSubmitted: (_) => _save(),
+                        onChanged: (_) {
+                          if (_error != null) {
+                            setState(() => _error = null);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'ACCOUNT NAME (SHOWN IN UPI APP)',
+                        style: textTheme.labelSmall?.copyWith(
+                          color: AppColors.subHeaderOnDark,
                         ),
-                        const SizedBox(height: 14),
-                        Text(
-                          AppConfig.deviceOnlyNote,
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: AppColors.cyberYellow,
-                          ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _nameController,
+                        textInputAction: TextInputAction.done,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: AppColors.white,
                         ),
-                        const SizedBox(height: 20),
-                        PillButton(
-                          label: 'Save UPI ID',
-                          isLoading: _saving,
-                          onPressed: _save,
+                        decoration: _fieldDecoration(
+                          hint: 'Your savings account name',
                         ),
-                        const SizedBox(height: 12),
-                        PillButton(
-                          label: 'Skip for now',
-                          variant: PillButtonVariant.outline,
-                          onPressed: _saving ? null : _skip,
+                        onSubmitted: (_) => _save(),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        AppConfig.deviceOnlyNote,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: AppColors.cyberYellow,
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 20),
+                      PillButton(
+                        label: 'Save UPI ID',
+                        isLoading: _saving,
+                        onPressed: _save,
+                      ),
+                      const SizedBox(height: 12),
+                      PillButton(
+                        label: 'Skip for now',
+                        variant: PillButtonVariant.outline,
+                        onPressed: _saving ? null : _skip,
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
+            const SizedBox(height: 20),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
               child: Text(
