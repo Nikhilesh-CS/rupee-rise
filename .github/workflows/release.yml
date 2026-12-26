@@ -47,7 +47,8 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version-file: .flutter-version
+          flutter-version: "3.32.1"
+          channel: stable
           cache: true
 
       - name: Restore optional Firebase client configuration
