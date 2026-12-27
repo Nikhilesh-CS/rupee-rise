@@ -1,13 +1,15 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:rupee_rise/model/app_settings.dart';
 import 'package:rupee_rise/model/user_progress.dart';
 import 'package:rupee_rise/repository/apk_updater.dart';
+import 'package:rupee_rise/repository/banner_sharer.dart';
+import 'package:rupee_rise/repository/external_launcher.dart';
 import 'package:rupee_rise/repository/local_store.dart';
 import 'package:rupee_rise/repository/progress_repository.dart';
 import 'package:rupee_rise/repository/reminder_service.dart';
 import 'package:rupee_rise/repository/update_checker.dart';
-import 'package:rupee_rise/repository/upi_launcher.dart';
 
 class FakeProgressRepository implements ProgressRepository {
   FakeProgressRepository({
@@ -113,47 +115,24 @@ class FakeProgressRepository implements ProgressRepository {
 
 class FakeLocalStore implements LocalStore {
   FakeLocalStore({
-    UpiSettings? upiSettings,
-    int? pendingPaymentDay,
     ReminderSettings? reminderSettings,
-  }) : _upi = upiSettings ?? const UpiSettings(),
-       _pendingDay = pendingPaymentDay,
-       _reminder = reminderSettings ?? const ReminderSettings();
+    bool communityAlertsEnabled = false,
+    Map<String, int>? notifiedStreaks,
+    DateTime? lastLeaderboardDigestUtc,
+  }) : _reminder = reminderSettings ?? const ReminderSettings(),
+       _communityAlerts = communityAlertsEnabled,
+       _notifiedStreaks = notifiedStreaks == null
+           ? null
+           : Map<String, int>.of(notifiedStreaks),
+       _lastDigestUtc = lastLeaderboardDigestUtc;
 
-  UpiSettings _upi;
-  int? _pendingDay;
   ReminderSettings _reminder;
+  bool _communityAlerts;
+  Map<String, int>? _notifiedStreaks;
+  DateTime? _lastDigestUtc;
   String? _lastNotifiedVersion;
   bool wiped = false;
-
-  @override
-  Future<UpiSettings> readUpiSettings() async => _upi;
-
-  @override
-  Future<void> saveUpiSettings({
-    required String upiId,
-    required String accountName,
-  }) async {
-    _upi = UpiSettings(
-      upiId: upiId,
-      accountName: accountName,
-      setupCompleted: true,
-    );
-  }
-
-  @override
-  Future<void> markUpiSetupDone() async {
-    _upi = _upi.copyWith(setupCompleted: true);
-  }
-
-  @override
-  Future<int?> readPendingPaymentDay() async => _pendingDay;
-
-  @override
-  Future<void> setPendingPaymentDay(int day) async => _pendingDay = day;
-
-  @override
-  Future<void> clearPendingPaymentDay() async => _pendingDay = null;
+  bool clearedLegacy = false;
 
   @override
   Future<ReminderSettings> readReminderSettings() async => _reminder;
@@ -163,6 +142,28 @@ class FakeLocalStore implements LocalStore {
       _reminder = settings;
 
   @override
+  Future<bool> readCommunityAlertsEnabled() async => _communityAlerts;
+
+  @override
+  Future<void> saveCommunityAlertsEnabled(bool enabled) async =>
+      _communityAlerts = enabled;
+
+  @override
+  Future<Map<String, int>?> readNotifiedStreaks() async =>
+      _notifiedStreaks == null ? null : Map<String, int>.of(_notifiedStreaks!);
+
+  @override
+  Future<void> saveNotifiedStreaks(Map<String, int> streaks) async =>
+      _notifiedStreaks = Map<String, int>.of(streaks);
+
+  @override
+  Future<DateTime?> readLastLeaderboardDigestUtc() async => _lastDigestUtc;
+
+  @override
+  Future<void> saveLastLeaderboardDigestUtc(DateTime instantUtc) async =>
+      _lastDigestUtc = instantUtc.toUtc();
+
+  @override
   Future<String?> readLastNotifiedUpdateVersion() async => _lastNotifiedVersion;
 
   @override
@@ -170,27 +171,23 @@ class FakeLocalStore implements LocalStore {
       _lastNotifiedVersion = version;
 
   @override
+  Future<void> clearLegacyPaymentData() async {
+    clearedLegacy = true;
+  }
+
+  @override
   Future<void> wipeAll() async {
     wiped = true;
-    _upi = const UpiSettings();
-    _pendingDay = null;
     _reminder = const ReminderSettings();
+    _communityAlerts = false;
+    _notifiedStreaks = null;
+    _lastDigestUtc = null;
     _lastNotifiedVersion = null;
   }
 }
 
 class FakeExternalLauncher implements ExternalLauncher {
-  FakeExternalLauncher({this.upiOutcome = ExternalLaunchOutcome.launched});
-
-  ExternalLaunchOutcome upiOutcome;
-  final List<Uri> launchedUpiUris = [];
   final List<Uri> launchedHttpsUris = [];
-
-  @override
-  Future<ExternalLaunchOutcome> launchUpiUri(Uri uri) async {
-    launchedUpiUris.add(uri);
-    return upiOutcome;
-  }
 
   @override
   Future<ExternalLaunchOutcome> launchHttpsUri(Uri uri) async {
@@ -210,6 +207,10 @@ class FakeReminderService implements ReminderService {
   bool cancelled = false;
   int syncCalls = 0;
   final List<String> updateNotifications = [];
+  final List<({String memberId, String memberName, int milestone})>
+  communityNotifications = [];
+  final List<({String leaderName, int leaderStreak, int leaderTotal})>
+  spotlightNotifications = [];
 
   @override
   Future<bool> requestPermission() async => grantPermission;
@@ -229,6 +230,33 @@ class FakeReminderService implements ReminderService {
   @override
   Future<void> showUpdateNotification({required String version}) async {
     updateNotifications.add(version);
+  }
+
+  @override
+  Future<void> showCommunityStreakNotification({
+    required String memberId,
+    required String memberName,
+    required int milestone,
+  }) async {
+    communityNotifications.add((
+      memberId: memberId,
+      memberName: memberName,
+      milestone: milestone,
+    ));
+  }
+
+  @override
+  Future<void> showLeaderboardSpotlightNotification({
+    required String leaderName,
+    required int leaderStreak,
+    required int leaderTotal,
+    required DateTime now,
+  }) async {
+    spotlightNotifications.add((
+      leaderName: leaderName,
+      leaderStreak: leaderStreak,
+      leaderTotal: leaderTotal,
+    ));
   }
 
   @override
@@ -273,6 +301,19 @@ class FakeApkInstaller implements ApkInstaller {
   @override
   Future<void> installApk(String filePath) async {
     installedPaths.add(filePath);
+  }
+}
+
+class FakeBannerSharer implements BannerSharer {
+  final List<({Uint8List bytes, String caption})> shared = [];
+
+  @override
+  Future<bool> sharePng({
+    required Uint8List bytes,
+    required String caption,
+  }) async {
+    shared.add((bytes: bytes, caption: caption));
+    return true;
   }
 }
 

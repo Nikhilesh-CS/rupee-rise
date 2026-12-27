@@ -1,35 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:rupee_rise/app/config.dart';
 
-/// Device-only UPI settings saved in `flutter_secure_storage` (never synced).
-@immutable
-class UpiSettings {
-  const UpiSettings({
-    this.upiId,
-    this.accountName = '',
-    this.setupCompleted = false,
-  });
-
-  final String? upiId;
-  final String accountName;
-  final bool setupCompleted;
-
-  bool get hasUpiId => upiId != null && upiId!.isNotEmpty;
-
-  UpiSettings copyWith({
-    String? upiId,
-    bool clearUpiId = false,
-    String? accountName,
-    bool? setupCompleted,
-  }) {
-    return UpiSettings(
-      upiId: clearUpiId ? null : (upiId ?? this.upiId),
-      accountName: accountName ?? this.accountName,
-      setupCompleted: setupCompleted ?? this.setupCompleted,
-    );
-  }
-}
-
 /// Device-only daily local notification preference (India Standard Time).
 @immutable
 class ReminderSettings {

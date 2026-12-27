@@ -50,7 +50,7 @@ Follow [MEMBERS.md](../MEMBERS.md) (under 5 minutes per member).
 
 ## 6. Data export & restore
 
-- **User self-export**: Each member can export their own JSON snapshot via **Profile → Export my data (JSON)** (contains `name`, `visible`, `days`, derived totals, and `updatedAt` — never UPI IDs).
+- **User self-export**: Each member can export their own JSON snapshot via **Profile → Export my data (JSON)** (contains `name`, `visible`, `days`, derived totals, and `updatedAt` — never bank or payment details).
 - **Restoring a member's ticked days**:
   1. Open **Firebase Console → Firestore Database → Data → `users/{uid}`**.
   2. Verify `days` is an array of unique **integers** from `1` to `365`.
@@ -64,4 +64,4 @@ Follow [MEMBERS.md](../MEMBERS.md) (under 5 minutes per member).
 - Android API key is restricted to `com.rupeerise.app` and your SHA-1/SHA-256 fingerprints.
 - App Check is active in **monitoring mode** (do not enforce until tested on sideloaded phones).
 - `AndroidManifest.xml` has NO `SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM` permissions and sets `android:allowBackup="false"` and `android:usesCleartextTraffic="false"`.
-- Network inspection during a UPI payment confirms zero UPI IDs, amounts, or payment results are transmitted to any server.
+- Network inspection confirms zero UPI IDs, bank details, or payment info are collected or transmitted to any server.

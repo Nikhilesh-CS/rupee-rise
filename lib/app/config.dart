@@ -6,8 +6,9 @@
 abstract final class AppConfig {
   static const String appName = 'RupeeRise';
   static const String tagline = 'Start at Rs 1. Rise to Rs 66,795.';
+  static const String websiteUrl = 'https://rupeerise-2027-app.web.app';
   static const String privacyNote =
-      'RupeeRise tracks your savings. Your payment happens in your UPI app.';
+      'RupeeRise tracks your savings. Save however you prefer — UPI, bank transfer, or cash.';
   static const String deviceOnlyNote =
       'Saved only on this phone. Never sent to our servers.';
 

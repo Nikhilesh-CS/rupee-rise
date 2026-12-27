@@ -66,6 +66,16 @@ class FirestoreProgressRepository implements ProgressRepository {
     if (existing.exists) {
       return;
     }
+    // Never initialize with an empty days list solely from a cache miss;
+    // confirm against the server so existing cloud progress cannot be wiped.
+    if (existing.metadata.isFromCache) {
+      final serverExisting = await docRef.get(
+        const GetOptions(source: Source.server),
+      );
+      if (serverExisting.exists) {
+        return;
+      }
+    }
 
     final safeName = UserProgress.fallbackName(name);
     final payload = <String, Object?>{
@@ -85,9 +95,14 @@ class FirestoreProgressRepository implements ProgressRepository {
       });
       await batch.commit();
     } catch (_) {
-      // Fallback if stats/public has not been initialized yet or is offline,
-      // so a new user is never blocked from starting their tracker.
-      await docRef.set(payload);
+      // Re-verify on the server before falling back to a standalone create,
+      // so a transient batch failure never overwrites an existing document.
+      final serverCheck = await docRef.get(
+        const GetOptions(source: Source.server),
+      );
+      if (!serverCheck.exists) {
+        await docRef.set(payload);
+      }
     }
   }
 
