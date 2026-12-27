@@ -68,12 +68,27 @@ class FirestoreProgressRepository implements ProgressRepository {
     }
 
     final safeName = UserProgress.fallbackName(name);
-    await docRef.set({
+    final payload = <String, Object?>{
       'name': safeName,
       'visible': false,
       'days': const <int>[],
       'updatedAt': FieldValue.serverTimestamp(),
-    });
+    };
+
+    try {
+      // Atomically create the user's tracker and increment the public counter
+      // by +1. Firestore rules permit this update only on initial creation.
+      final batch = _firestore.batch();
+      batch.set(docRef, payload);
+      batch.update(_firestore.collection('stats').doc('public'), {
+        'memberCount': FieldValue.increment(1),
+      });
+      await batch.commit();
+    } catch (_) {
+      // Fallback if stats/public has not been initialized yet or is offline,
+      // so a new user is never blocked from starting their tracker.
+      await docRef.set(payload);
+    }
   }
 
   @override

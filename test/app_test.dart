@@ -17,7 +17,6 @@ import 'support/fake_services.dart';
 void main() {
   Widget buildApp({
     required FakeAuthRepository authRepo,
-    required FakeMembershipRepository membershipRepo,
     FakeProgressRepository? progressRepo,
     FakeLocalStore? localStore,
     FakeExternalLauncher? launcher,
@@ -36,7 +35,6 @@ void main() {
     final app = ProviderScope(
       overrides: [
         authRepositoryProvider.overrideWithValue(authRepo),
-        membershipRepositoryProvider.overrideWithValue(membershipRepo),
         progressRepositoryProvider.overrideWithValue(pRepo),
         localStoreProvider.overrideWithValue(store),
         externalLauncherProvider.overrideWithValue(extLauncher),
@@ -65,15 +63,9 @@ void main() {
   testWidgets('cold start intro plays and can be skipped', (tester) async {
     final authRepo = FakeAuthRepository();
     addTearDown(authRepo.dispose);
-    final membershipRepo = FakeMembershipRepository(const MembershipDenied());
 
     await tester.pumpWidget(
-      buildApp(
-        authRepo: authRepo,
-        membershipRepo: membershipRepo,
-        skipIntro: false,
-        reduceMotion: false,
-      ),
+      buildApp(authRepo: authRepo, skipIntro: false, reduceMotion: false),
     );
     await tester.pump();
 
@@ -96,15 +88,13 @@ void main() {
         },
       );
       addTearDown(authRepo.dispose);
-      final membershipRepo = FakeMembershipRepository(const MembershipDenied());
 
-      await tester.pumpWidget(
-        buildApp(authRepo: authRepo, membershipRepo: membershipRepo),
-      );
+      await tester.pumpWidget(buildApp(authRepo: authRepo));
       await tester.pumpAndSettle();
 
       expect(find.text(AppConfig.appName), findsOneWidget);
       expect(find.text(AppConfig.tagline), findsOneWidget);
+      expect(find.text('PRIVATE BY DEFAULT'), findsOneWidget);
       expect(find.text('Continue with Google'), findsOneWidget);
       expect(find.text(AppConfig.privacyNote), findsOneWidget);
 
@@ -114,59 +104,17 @@ void main() {
     },
   );
 
-  testWidgets('non-member sees Ask the owner to add you with copy button', (
+  testWidgets('new signed-in user enters immediately and sees UPI setup', (
     tester,
   ) async {
-    const outsider = AuthUser(uid: 'outsider-uid-987', displayName: 'Bob');
-    final authRepo = FakeAuthRepository(initialUser: outsider);
+    const user = AuthUser(uid: 'new-user-010', displayName: 'Aarav');
+    final authRepo = FakeAuthRepository(initialUser: user);
     addTearDown(authRepo.dispose);
-    final membershipRepo = FakeMembershipRepository(const MembershipDenied());
-
-    await tester.pumpWidget(
-      buildApp(authRepo: authRepo, membershipRepo: membershipRepo),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Ask the owner to add you'), findsOneWidget);
-    expect(find.text('outsider-uid-987'), findsOneWidget);
-    expect(find.text('Copy user ID'), findsOneWidget);
-  });
-
-  testWidgets('offline check failure routes to retry screen', (tester) async {
-    const member = AuthUser(uid: 'member-uid-002', displayName: 'Priya');
-    final authRepo = FakeAuthRepository(initialUser: member);
-    addTearDown(authRepo.dispose);
-    final membershipRepo = FakeMembershipRepository(
-      const MembershipCheckError(MembershipFailure.offline),
-    );
-
-    await tester.pumpWidget(
-      buildApp(authRepo: authRepo, membershipRepo: membershipRepo),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('You appear to be offline'), findsOneWidget);
-    expect(find.text('Ask the owner to add you'), findsNothing);
-  });
-
-  testWidgets('member without UPI setup sees skippable one-time setup screen', (
-    tester,
-  ) async {
-    const member = AuthUser(uid: 'member-uid-010', displayName: 'Aarav');
-    final authRepo = FakeAuthRepository(initialUser: member);
-    addTearDown(authRepo.dispose);
-    final membershipRepo = FakeMembershipRepository(
-      const MembershipAllowed(fromCache: false),
-    );
     final progressRepo = FakeProgressRepository();
     addTearDown(progressRepo.dispose);
 
     await tester.pumpWidget(
-      buildApp(
-        authRepo: authRepo,
-        membershipRepo: membershipRepo,
-        progressRepo: progressRepo,
-      ),
+      buildApp(authRepo: authRepo, progressRepo: progressRepo),
     );
     await tester.pumpAndSettle();
 
@@ -180,15 +128,12 @@ void main() {
   });
 
   testWidgets('pre-launch shows countdown and locks days', (tester) async {
-    const member = AuthUser(uid: 'member-uid-003', displayName: 'Kabir');
-    final authRepo = FakeAuthRepository(initialUser: member);
+    const user = AuthUser(uid: 'user-003', displayName: 'Kabir');
+    final authRepo = FakeAuthRepository(initialUser: user);
     addTearDown(authRepo.dispose);
-    final membershipRepo = FakeMembershipRepository(
-      const MembershipAllowed(fromCache: false),
-    );
     final progressRepo = FakeProgressRepository(
       initialProgress: const UserProgress(
-        uid: 'member-uid-003',
+        uid: 'user-003',
         name: 'Kabir',
         visible: false,
         days: [],
@@ -206,7 +151,6 @@ void main() {
     await tester.pumpWidget(
       buildApp(
         authRepo: authRepo,
-        membershipRepo: membershipRepo,
         progressRepo: progressRepo,
         localStore: store,
         now: DateTime.utc(2026, 12, 26, 12, 0),
@@ -238,15 +182,12 @@ void main() {
   testWidgets('pending payment recovers: Yes ticks and undo reverts total', (
     tester,
   ) async {
-    const member = AuthUser(uid: 'member-uid-020', displayName: 'Meera');
-    final authRepo = FakeAuthRepository(initialUser: member);
+    const user = AuthUser(uid: 'user-020', displayName: 'Meera');
+    final authRepo = FakeAuthRepository(initialUser: user);
     addTearDown(authRepo.dispose);
-    final membershipRepo = FakeMembershipRepository(
-      const MembershipAllowed(fromCache: false),
-    );
     final progressRepo = FakeProgressRepository(
       initialProgress: const UserProgress(
-        uid: 'member-uid-020',
+        uid: 'user-020',
         name: 'Meera',
         visible: false,
         days: [1, 2],
@@ -265,7 +206,6 @@ void main() {
     await tester.pumpWidget(
       buildApp(
         authRepo: authRepo,
-        membershipRepo: membershipRepo,
         progressRepo: progressRepo,
         localStore: store,
       ),
@@ -279,7 +219,6 @@ void main() {
     expect(find.text('Rs 253'), findsOneWidget);
     expect(await store.readPendingPaymentDay(), isNull);
 
-    // Filter to Paid and undo day 250 -> Rs 3
     final scrollable = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(
       find.text('Paid'),
@@ -309,15 +248,12 @@ void main() {
   });
 
   testWidgets('pending payment recovers: No leaves day unpaid', (tester) async {
-    const member = AuthUser(uid: 'member-uid-022', displayName: 'Nikhil');
-    final authRepo = FakeAuthRepository(initialUser: member);
+    const user = AuthUser(uid: 'user-022', displayName: 'Nikhil');
+    final authRepo = FakeAuthRepository(initialUser: user);
     addTearDown(authRepo.dispose);
-    final membershipRepo = FakeMembershipRepository(
-      const MembershipAllowed(fromCache: false),
-    );
     final progressRepo = FakeProgressRepository(
       initialProgress: const UserProgress(
-        uid: 'member-uid-022',
+        uid: 'user-022',
         name: 'Nikhil',
         visible: false,
         days: [1, 2],
@@ -336,7 +272,6 @@ void main() {
     await tester.pumpWidget(
       buildApp(
         authRepo: authRepo,
-        membershipRepo: membershipRepo,
         progressRepo: progressRepo,
         localStore: store,
       ),
@@ -355,15 +290,12 @@ void main() {
   testWidgets('no UPI app installed shows copy fallback dialog', (
     tester,
   ) async {
-    const member = AuthUser(uid: 'member-uid-021', displayName: 'Dev');
-    final authRepo = FakeAuthRepository(initialUser: member);
+    const user = AuthUser(uid: 'user-021', displayName: 'Dev');
+    final authRepo = FakeAuthRepository(initialUser: user);
     addTearDown(authRepo.dispose);
-    final membershipRepo = FakeMembershipRepository(
-      const MembershipAllowed(fromCache: false),
-    );
     final progressRepo = FakeProgressRepository(
       initialProgress: const UserProgress(
-        uid: 'member-uid-021',
+        uid: 'user-021',
         name: 'Dev',
         visible: false,
         days: [],
@@ -384,7 +316,6 @@ void main() {
     await tester.pumpWidget(
       buildApp(
         authRepo: authRepo,
-        membershipRepo: membershipRepo,
         progressRepo: progressRepo,
         localStore: store,
         launcher: launcher,
@@ -416,15 +347,12 @@ void main() {
   testWidgets('Members tab displays visible members and opens read-only grid', (
     tester,
   ) async {
-    const member = AuthUser(uid: 'member-uid-030', displayName: 'Riya');
-    final authRepo = FakeAuthRepository(initialUser: member);
+    const user = AuthUser(uid: 'user-030', displayName: 'Riya');
+    final authRepo = FakeAuthRepository(initialUser: user);
     addTearDown(authRepo.dispose);
-    final membershipRepo = FakeMembershipRepository(
-      const MembershipAllowed(fromCache: false),
-    );
     final progressRepo = FakeProgressRepository(
       initialProgress: const UserProgress(
-        uid: 'member-uid-030',
+        uid: 'user-030',
         name: 'Riya',
         visible: false,
         days: [],
@@ -445,7 +373,6 @@ void main() {
     await tester.pumpWidget(
       buildApp(
         authRepo: authRepo,
-        membershipRepo: membershipRepo,
         progressRepo: progressRepo,
         localStore: store,
       ),

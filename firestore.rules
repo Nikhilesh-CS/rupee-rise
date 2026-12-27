@@ -6,11 +6,6 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isMember() {
-      return isSignedIn()
-        && exists(/databases/$(database)/documents/members/$(request.auth.uid));
-    }
-
     function isOwner(uid) {
       return isSignedIn() && request.auth.uid == uid;
     }
@@ -37,22 +32,32 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
-    // Only public document in the database: a single integer counter maintained manually.
+    // Only public document in the database: integer member count.
+    // A brand-new signed-in user may increment memberCount by exactly +1 in the
+    // same atomic batch that creates their own users/{uid} document for the first time.
     match /stats/public {
       allow get: if true;
-      allow list, create, update, delete: if false;
+      allow list, create, delete: if false;
+      allow update: if isSignedIn()
+        && request.resource.data.keys().hasAll(['memberCount'])
+        && request.resource.data.keys().hasOnly(['memberCount'])
+        && request.resource.data.memberCount is int
+        && resource.data.memberCount is int
+        && request.resource.data.memberCount == resource.data.memberCount + 1
+        && !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
-    // Membership allowlist is managed strictly in the Firebase Console.
+    // Legacy collection kept locked down (open Google Sign-In mode needs no allowlist).
     match /members/{uid} {
       allow read, write: if false;
     }
 
-    // Member progress trackers: owner can read/create/update; visible members can be read.
+    // Member progress trackers: any Google-signed-in user owns their own tracker;
+    // others can read only users who turned "Show my progress" ON (visible == true).
     match /users/{uid} {
-      allow read: if isMember() && (isOwner(uid) || resource.data.visible == true);
-      allow create, update: if isMember()
-        && isOwner(uid)
+      allow read: if isSignedIn() && (isOwner(uid) || resource.data.visible == true);
+      allow create, update: if isOwner(uid)
         && isValidUserDoc(request.resource.data);
       allow delete: if false;
     }

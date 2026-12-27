@@ -1,7 +1,7 @@
 name: rupee_rise
 description: "RupeeRise — 2027 savings challenge (Rs 1 to Rs 365, total Rs 66,795)."
 publish_to: 'none'
-version: 1.0.1+2
+version: 1.0.2+3
 
 environment:
   sdk: ^3.8.1

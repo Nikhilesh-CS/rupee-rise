@@ -95,7 +95,7 @@
         }
       })
       .catch(function () {
-        // Keep honest "Invite-only" fallback if offline or not yet provisioned.
+        // Keep honest "2027 Challenge" fallback if offline or unavailable.
       });
   }
 

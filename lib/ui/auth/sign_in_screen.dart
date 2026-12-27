@@ -27,7 +27,7 @@ class SignInScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             HeroGlassLayout(
-              eyebrow: '2027 Invite-Only Challenge',
+              eyebrow: '2027 Savings Challenge',
               title: AppConfig.appName,
               subtitle: AppConfig.tagline,
               topSpacing: topSpacing,
@@ -41,7 +41,7 @@ class SignInScreen extends ConsumerWidget {
                       Row(
                         children: [
                           Text(
-                            'MEMBER ACCESS',
+                            'YOUR TRACKER',
                             style: textTheme.labelSmall?.copyWith(
                               color: AppColors.subHeaderOnDark,
                             ),
@@ -59,7 +59,7 @@ class SignInScreen extends ConsumerWidget {
                               ),
                             ),
                             child: Text(
-                              'INVITE ONLY',
+                              'PRIVATE BY DEFAULT',
                               style: textTheme.labelSmall?.copyWith(
                                 color: AppColors.onyx,
                               ),
@@ -69,7 +69,7 @@ class SignInScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        'Sign in with Google, then the owner adds you.',
+                        'Sign in with Google to start your private tracker.',
                         style: textTheme.bodyMedium?.copyWith(
                           color: AppColors.white,
                         ),

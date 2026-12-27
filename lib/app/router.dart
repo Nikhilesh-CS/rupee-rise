@@ -5,7 +5,6 @@ import 'package:rupee_rise/model/auth_state.dart';
 import 'package:rupee_rise/state/auth_providers.dart';
 import 'package:rupee_rise/ui/auth/auth_error_screen.dart';
 import 'package:rupee_rise/ui/auth/auth_loading_screen.dart';
-import 'package:rupee_rise/ui/auth/not_member_screen.dart';
 import 'package:rupee_rise/ui/auth/sign_in_screen.dart';
 import 'package:rupee_rise/ui/common/app_shell.dart';
 
@@ -25,10 +24,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       final location = state.matchedLocation;
 
       final target = switch (gate) {
-        AuthGateLoading() || AuthGateCheckingMember() => '/loading',
+        AuthGateLoading() => '/loading',
         AuthGateSignedOut() => '/sign-in',
-        AuthGateNotMember() => '/not-member',
-        AuthGateConfigError() || AuthGateMemberError() => '/auth-error',
+        AuthGateConfigError() => '/auth-error',
         AuthGateMember() => null,
       };
 
@@ -36,7 +34,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         return location == target ? null : target;
       }
 
-      const authRoutes = {'/loading', '/sign-in', '/not-member', '/auth-error'};
+      const authRoutes = {'/loading', '/sign-in', '/auth-error'};
       if (authRoutes.contains(location)) {
         return '/';
       }
@@ -58,17 +56,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
-        path: '/not-member',
-        name: 'not-member',
-        builder: (context, state) {
-          final gate = ref.watch(authGateProvider);
-          if (gate is AuthGateNotMember) {
-            return NotMemberScreen(user: gate.user);
-          }
-          return const AuthLoadingScreen();
-        },
-      ),
-      GoRoute(
         path: '/auth-error',
         name: 'auth-error',
         builder: (context, state) {
@@ -77,16 +64,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             AuthGateConfigError(:final message) => AuthErrorScreen(
               title: 'Build setup incomplete',
               message: message,
-              showRetry: false,
               showSignOut: false,
-            ),
-            AuthGateMemberError(:final failure) => AuthErrorScreen(
-              title: failure == MembershipFailure.offline
-                  ? 'You appear to be offline'
-                  : 'Unable to verify membership',
-              message: failure == MembershipFailure.offline
-                  ? 'Connect to the internet so RupeeRise can confirm your invite-only access.'
-                  : 'Could not reach the server right now. Please try again in a moment.',
             ),
             _ => const AuthLoadingScreen(),
           };
