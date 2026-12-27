@@ -11,13 +11,11 @@ class AuthErrorScreen extends ConsumerWidget {
     super.key,
     required this.title,
     required this.message,
-    this.showRetry = true,
     this.showSignOut = true,
   });
 
   final String title;
   final String message;
-  final bool showRetry;
   final bool showSignOut;
 
   @override
@@ -37,7 +35,7 @@ class AuthErrorScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'CONNECTION CHECK',
+                      'SETUP CHECK',
                       style: textTheme.labelSmall?.copyWith(
                         color: AppColors.cyberYellow,
                       ),
@@ -57,18 +55,8 @@ class AuthErrorScreen extends ConsumerWidget {
                         color: AppColors.subHeaderOnDark,
                       ),
                     ),
-                    if (showRetry) ...[
-                      const SizedBox(height: 20),
-                      PillButton(
-                        label: 'Try again',
-                        icon: Icons.refresh_rounded,
-                        onPressed: () => ref
-                            .read(authGateProvider.notifier)
-                            .recheckMembership(),
-                      ),
-                    ],
                     if (showSignOut) ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 20),
                       PillButton(
                         label: 'Sign out',
                         variant: PillButtonVariant.outline,

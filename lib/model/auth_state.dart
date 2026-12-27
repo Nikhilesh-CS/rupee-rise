@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart';
 
 /// Minimal authenticated identity used by RupeeRise.
 ///
-/// Only non-sensitive profile basics needed for the member gate and display
-/// name are carried here; email addresses are never written to Firestore.
+/// Only non-sensitive profile basics needed for the display name and document
+/// ownership are carried here; email addresses are never written to Firestore.
 @immutable
 class AuthUser {
   const AuthUser({required this.uid, required this.displayName});
@@ -23,8 +23,6 @@ class AuthUser {
   int get hashCode => Object.hash(uid, displayName);
 }
 
-enum MembershipFailure { offline, unavailable }
-
 enum AuthFailure { cancelled, offline, unavailable }
 
 class AuthException implements Exception {
@@ -33,27 +31,7 @@ class AuthException implements Exception {
   final AuthFailure failure;
 }
 
-sealed class MembershipCheckResult {
-  const MembershipCheckResult();
-}
-
-final class MembershipAllowed extends MembershipCheckResult {
-  const MembershipAllowed({required this.fromCache});
-
-  final bool fromCache;
-}
-
-final class MembershipDenied extends MembershipCheckResult {
-  const MembershipDenied();
-}
-
-final class MembershipCheckError extends MembershipCheckResult {
-  const MembershipCheckError(this.failure);
-
-  final MembershipFailure failure;
-}
-
-/// Top-level authentication and invite-only member gate state.
+/// Top-level authentication state machine (open Google Sign-In).
 sealed class AuthGateState {
   const AuthGateState();
 }
@@ -74,28 +52,9 @@ final class AuthGateSignedOut extends AuthGateState {
   final String? errorMessage;
 }
 
-final class AuthGateCheckingMember extends AuthGateState {
-  const AuthGateCheckingMember(this.user);
-
-  final AuthUser user;
-}
-
-final class AuthGateNotMember extends AuthGateState {
-  const AuthGateNotMember(this.user);
-
-  final AuthUser user;
-}
-
 final class AuthGateMember extends AuthGateState {
   const AuthGateMember(this.user, {this.fromCache = false});
 
   final AuthUser user;
   final bool fromCache;
-}
-
-final class AuthGateMemberError extends AuthGateState {
-  const AuthGateMemberError({required this.user, required this.failure});
-
-  final AuthUser user;
-  final MembershipFailure failure;
 }

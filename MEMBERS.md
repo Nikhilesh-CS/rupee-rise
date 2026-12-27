@@ -1,45 +1,25 @@
-# Managing RupeeRise Members
+# Managing RupeeRise Users
 
-RupeeRise is invite-only. Access is controlled by documents in the `members` collection inside the Firebase Console. The app cannot read or modify `members` or `stats/public`.
+RupeeRise uses **open Google Sign-In**: anyone with the APK can sign in and immediately start their own private tracker. No manual approval is required.
 
-Time required: under 5 minutes per member.
+- Sharing (**"Show my progress"**) is **OFF by default**, so nobody can read another user's progress unless that user turns it ON.
+- Nobody can ever edit or delete another user's document (enforced by `firestore.rules`).
+- The public landing-page counter (`stats/public.memberCount`) increments automatically by `+1` in the same atomic batch when a brand-new user creates their `users/{uid}` document for the first time.
 
-## Add a member
+## Remove or block a user
 
-1. Ask the person to install the RupeeRise APK and tap **Sign in with Google**.
-2. They will see **"Ask the owner to add you"** with their User ID (`uid`) and a **Copy** button. Ask them to send you that `uid`.
-3. Open the [Firebase Console](https://console.firebase.google.com/) and select your production RupeeRise project.
-4. Go to **Build → Firestore Database → Data**.
-5. Select the `members` collection (or click **Start collection** with Collection ID `members` if this is the first member).
-6. Click **Add document**.
-7. Set **Document ID** to the exact `uid` the person sent you.
-8. Add one field (Firestore requires at least one field or a document value):
-   - Field: `addedAt`
-   - Type: `timestamp`
-   - Value: current date and time
-9. Click **Save**.
-10. Update the public member counter:
-    - Open collection `stats` → document `public`.
-    - Increment the integer field `memberCount` by `1` (create `stats/public` with integer `memberCount: 1` if it does not exist yet).
-    - Click **Update** (or **Save**).
-11. Tell the person to reopen RupeeRise or tap **Check again**. They will now enter the app.
+1. Open [Firebase Console](https://console.firebase.google.com/) → **RupeeRise (`rupeerise-2027-app`)**.
+2. To block sign-in: **Build → Authentication → Users** → menu next to the user → **Disable account** (or **Delete account**).
+3. To remove their tracker document: **Build → Firestore Database → Data → `users/{uid}`** → **Delete document**.
+4. Optionally decrease `stats/public` → `memberCount` (must be an **integer**) by `1`.
 
-## Remove a member
-
-1. In **Firebase Console → Build → Firestore Database → Data**, open the `members` collection.
-2. Select the document matching the person's `uid`.
-3. Click the menu icon → **Delete document** → confirm. (Their access is revoked immediately by Firestore rules.)
-4. Open collection `stats` → document `public` and decrease the integer field `memberCount` by `1` (never below `0`).
-5. Optional (only if the person asks for full server-side deletion of their saved ticks): open `users/{uid}` and delete that document too.
-
-## Update the counter only
+## Adjust the public counter manually
 
 1. Open **Firestore Database → Data → `stats` → `public`**.
 2. Edit `memberCount` (must be an **integer**, not a string).
-3. Save. The landing page reads this single number via the Firestore REST API without requiring login.
+3. Save.
 
 ## Notes
 
-- Never put names, emails, UPI IDs, or totals in `stats/public` or `members/{uid}`.
-- The UPI ID is stored strictly on each user's phone (`flutter_secure_storage`) and never exists in Firestore.
-- If a member forgets which Google account they used, check **Build → Authentication → Users** to confirm the matching `uid`.
+- Never store names, emails, UPI IDs, or totals in `stats/public`.
+- The UPI ID is stored strictly on each user's phone (`flutter_secure_storage`) and never enters Firestore.

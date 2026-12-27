@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rupee_rise/model/auth_state.dart';
 import 'package:rupee_rise/repository/auth_repository.dart';
-import 'package:rupee_rise/repository/membership_repository.dart';
 
 /// Optional startup configuration failure set by `main.dart` when Firebase
 /// could not be initialized (for example, missing `google-services.json`).
@@ -13,20 +12,16 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return FirebaseAuthRepository();
 });
 
-final membershipRepositoryProvider = Provider<MembershipRepository>((ref) {
-  return FirestoreMembershipRepository();
-});
-
 final authGateProvider = NotifierProvider<AuthGateController, AuthGateState>(
   AuthGateController.new,
 );
 
 final signInBusyProvider = StateProvider<bool>((ref) => false);
 
-/// Drives the authentication and invite-only member gate state machine.
+/// Drives open Google Sign-In: any signed-in user enters their own private
+/// tracker immediately with sharing OFF by default.
 class AuthGateController extends Notifier<AuthGateState> {
   StreamSubscription<AuthUser?>? _authSub;
-  int _checkGeneration = 0;
 
   @override
   AuthGateState build() {
@@ -51,9 +46,7 @@ class AuthGateController extends Notifier<AuthGateState> {
 
     final initialUser = authRepo.currentUser;
     if (initialUser != null) {
-      // Check membership immediately after the initial frame state is set.
-      unawaited(Future<void>.microtask(() => _verifyMembership(initialUser)));
-      return AuthGateCheckingMember(initialUser);
+      return AuthGateMember(initialUser);
     }
 
     return const AuthGateLoading();
@@ -61,46 +54,10 @@ class AuthGateController extends Notifier<AuthGateState> {
 
   void _onAuthUserChanged(AuthUser? user) {
     if (user == null) {
-      _checkGeneration++;
       state = const AuthGateSignedOut();
       return;
     }
-    unawaited(_verifyMembership(user));
-  }
-
-  Future<void> _verifyMembership(AuthUser user) async {
-    final generation = ++_checkGeneration;
-    state = AuthGateCheckingMember(user);
-
-    final result = await ref
-        .read(membershipRepositoryProvider)
-        .checkMembership(user.uid);
-    if (generation != _checkGeneration) {
-      return;
-    }
-
-    state = switch (result) {
-      MembershipAllowed(:final fromCache) => AuthGateMember(
-        user,
-        fromCache: fromCache,
-      ),
-      MembershipDenied() => AuthGateNotMember(user),
-      MembershipCheckError(:final failure) => AuthGateMemberError(
-        user: user,
-        failure: failure,
-      ),
-    };
-  }
-
-  /// Re-checks membership for the currently signed-in user (for example after
-  /// the owner adds `members/{uid}` in the Firebase Console).
-  Future<void> recheckMembership() async {
-    final user = ref.read(authRepositoryProvider).currentUser;
-    if (user == null) {
-      state = const AuthGateSignedOut();
-      return;
-    }
-    await _verifyMembership(user);
+    state = AuthGateMember(user);
   }
 
   Future<void> signInWithGoogle() async {
@@ -116,7 +73,7 @@ class AuthGateController extends Notifier<AuthGateState> {
         state = const AuthGateSignedOut();
         return;
       }
-      await _verifyMembership(user);
+      state = AuthGateMember(user);
     } on AuthException catch (e) {
       state = AuthGateSignedOut(
         errorMessage: switch (e.failure) {
@@ -138,7 +95,6 @@ class AuthGateController extends Notifier<AuthGateState> {
   }
 
   Future<void> signOut() async {
-    _checkGeneration++;
     await ref.read(authRepositoryProvider).signOut();
     state = const AuthGateSignedOut();
   }
