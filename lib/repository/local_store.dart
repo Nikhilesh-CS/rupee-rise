@@ -1,24 +1,24 @@
+import 'dart:convert';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:rupee_rise/app/config.dart';
 import 'package:rupee_rise/model/app_settings.dart';
-import 'package:rupee_rise/model/challenge.dart';
 
-/// Encrypted device-only storage for UPI details, pending payment recovery,
-/// update notification dedupe, and local reminder preferences.
+/// Encrypted device-only storage for local reminder preferences, update
+/// notification deduplication, and community streak alert state.
+/// Never stores bank or payment details.
 abstract interface class LocalStore {
-  Future<UpiSettings> readUpiSettings();
-  Future<void> saveUpiSettings({
-    required String upiId,
-    required String accountName,
-  });
-  Future<void> markUpiSetupDone();
-  Future<int?> readPendingPaymentDay();
-  Future<void> setPendingPaymentDay(int day);
-  Future<void> clearPendingPaymentDay();
   Future<ReminderSettings> readReminderSettings();
   Future<void> saveReminderSettings(ReminderSettings settings);
+  Future<bool> readCommunityAlertsEnabled();
+  Future<void> saveCommunityAlertsEnabled(bool enabled);
+  Future<Map<String, int>?> readNotifiedStreaks();
+  Future<void> saveNotifiedStreaks(Map<String, int> streaks);
+  Future<DateTime?> readLastLeaderboardDigestUtc();
+  Future<void> saveLastLeaderboardDigestUtc(DateTime instantUtc);
   Future<String?> readLastNotifiedUpdateVersion();
   Future<void> saveLastNotifiedUpdateVersion(String version);
+  Future<void> clearLegacyPaymentData();
   Future<void> wipeAll();
 }
 
@@ -30,70 +30,24 @@ class SecureLocalStore implements LocalStore {
             aOptions: AndroidOptions(encryptedSharedPreferences: true),
           );
 
-  static const String _keyUpiId = 'upi_id';
-  static const String _keyAccountName = 'upi_account_name';
-  static const String _keySetupDone = 'upi_setup_done';
-  static const String _keyPendingDay = 'pending_payment_day';
   static const String _keyReminderEnabled = 'reminder_enabled';
   static const String _keyReminderHour = 'reminder_hour_ist';
   static const String _keyReminderMinute = 'reminder_minute_ist';
+  static const String _keyCommunityAlerts = 'community_streak_alerts_enabled';
+  static const String _keyNotifiedStreaks = 'community_notified_streaks';
+  static const String _keyLastLeaderboardDigest =
+      'community_leaderboard_digest_utc';
   static const String _keyLastNotifiedVersion = 'last_notified_update_version';
 
+  // Legacy keys from v1.0.0–v1.0.3 removed after UPI tracking was retired.
+  static const List<String> _legacyKeys = [
+    'upi_id',
+    'upi_account_name',
+    'upi_setup_done',
+    'pending_payment_day',
+  ];
+
   final FlutterSecureStorage _storage;
-
-  @override
-  Future<UpiSettings> readUpiSettings() async {
-    final upiId = await _storage.read(key: _keyUpiId);
-    final accountName = await _storage.read(key: _keyAccountName) ?? '';
-    final setupDone = (await _storage.read(key: _keySetupDone)) == 'true';
-    return UpiSettings(
-      upiId: (upiId != null && upiId.isNotEmpty) ? upiId : null,
-      accountName: accountName,
-      setupCompleted: setupDone,
-    );
-  }
-
-  @override
-  Future<void> saveUpiSettings({
-    required String upiId,
-    required String accountName,
-  }) async {
-    await _storage.write(key: _keyUpiId, value: upiId);
-    await _storage.write(key: _keyAccountName, value: accountName);
-    await _storage.write(key: _keySetupDone, value: 'true');
-  }
-
-  @override
-  Future<void> markUpiSetupDone() async {
-    await _storage.write(key: _keySetupDone, value: 'true');
-  }
-
-  @override
-  Future<int?> readPendingPaymentDay() async {
-    final raw = await _storage.read(key: _keyPendingDay);
-    if (raw == null) {
-      return null;
-    }
-    final parsed = int.tryParse(raw);
-    if (parsed == null || !ChallengeMath.isValidDay(parsed)) {
-      await _storage.delete(key: _keyPendingDay);
-      return null;
-    }
-    return parsed;
-  }
-
-  @override
-  Future<void> setPendingPaymentDay(int day) async {
-    if (!ChallengeMath.isValidDay(day)) {
-      return;
-    }
-    await _storage.write(key: _keyPendingDay, value: day.toString());
-  }
-
-  @override
-  Future<void> clearPendingPaymentDay() async {
-    await _storage.delete(key: _keyPendingDay);
-  }
 
   @override
   Future<ReminderSettings> readReminderSettings() async {
@@ -128,6 +82,64 @@ class SecureLocalStore implements LocalStore {
   }
 
   @override
+  Future<bool> readCommunityAlertsEnabled() async {
+    return (await _storage.read(key: _keyCommunityAlerts)) == 'true';
+  }
+
+  @override
+  Future<void> saveCommunityAlertsEnabled(bool enabled) {
+    return _storage.write(
+      key: _keyCommunityAlerts,
+      value: enabled ? 'true' : 'false',
+    );
+  }
+
+  @override
+  Future<Map<String, int>?> readNotifiedStreaks() async {
+    final raw = await _storage.read(key: _keyNotifiedStreaks);
+    if (raw == null || raw.isEmpty) {
+      return null;
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) {
+        return null;
+      }
+      final result = <String, int>{};
+      for (final entry in decoded.entries) {
+        if (entry.key is String && entry.value is int) {
+          result[entry.key as String] = entry.value as int;
+        }
+      }
+      return result;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> saveNotifiedStreaks(Map<String, int> streaks) {
+    return _storage.write(key: _keyNotifiedStreaks, value: jsonEncode(streaks));
+  }
+
+  @override
+  Future<DateTime?> readLastLeaderboardDigestUtc() async {
+    final raw = await _storage.read(key: _keyLastLeaderboardDigest);
+    if (raw == null || raw.isEmpty) {
+      return null;
+    }
+    return DateTime.tryParse(raw)?.toUtc();
+  }
+
+  @override
+  Future<void> saveLastLeaderboardDigestUtc(DateTime instantUtc) {
+    return _storage.write(
+      key: _keyLastLeaderboardDigest,
+      value: instantUtc.toUtc().toIso8601String(),
+    );
+  }
+
+  @override
   Future<String?> readLastNotifiedUpdateVersion() {
     return _storage.read(key: _keyLastNotifiedVersion);
   }
@@ -135,6 +147,13 @@ class SecureLocalStore implements LocalStore {
   @override
   Future<void> saveLastNotifiedUpdateVersion(String version) {
     return _storage.write(key: _keyLastNotifiedVersion, value: version);
+  }
+
+  @override
+  Future<void> clearLegacyPaymentData() async {
+    for (final key in _legacyKeys) {
+      await _storage.delete(key: key);
+    }
   }
 
   @override

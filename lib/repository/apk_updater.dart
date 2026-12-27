@@ -89,7 +89,9 @@ class HttpApkDownloader implements ApkDownloader {
       var received = 0;
 
       try {
-        await for (final chunk in response.stream) {
+        await for (final chunk in response.stream.timeout(
+          const Duration(seconds: 30),
+        )) {
           received += chunk.length;
           if (received > _maxApkBytes) {
             throw const ApkUpdateException(
@@ -178,7 +180,11 @@ class MethodChannelApkInstaller implements ApkInstaller {
 
   @override
   Future<void> openInstallPermissionSettings() async {
-    await _channel.invokeMethod<bool>('openInstallPermissionSettings');
+    try {
+      await _channel.invokeMethod<bool>('openInstallPermissionSettings');
+    } catch (_) {
+      // Silently ignore if OEM settings screen is unavailable; UI stays on retry.
+    }
   }
 
   @override

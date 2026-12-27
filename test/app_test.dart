@@ -6,7 +6,6 @@ import 'package:rupee_rise/app/config.dart';
 import 'package:rupee_rise/model/app_settings.dart';
 import 'package:rupee_rise/model/auth_state.dart';
 import 'package:rupee_rise/model/user_progress.dart';
-import 'package:rupee_rise/repository/upi_launcher.dart';
 import 'package:rupee_rise/state/app_providers.dart';
 import 'package:rupee_rise/state/auth_providers.dart';
 import 'package:rupee_rise/state/progress_providers.dart';
@@ -24,6 +23,7 @@ void main() {
     FakeUpdateChecker? updateChecker,
     FakeApkDownloader? apkDownloader,
     FakeApkInstaller? apkInstaller,
+    FakeBannerSharer? bannerSharer,
     DateTime? now,
     bool skipIntro = true,
     bool reduceMotion = true,
@@ -35,6 +35,7 @@ void main() {
     final checker = updateChecker ?? FakeUpdateChecker();
     final downloader = apkDownloader ?? FakeApkDownloader();
     final installer = apkInstaller ?? FakeApkInstaller();
+    final sharer = bannerSharer ?? FakeBannerSharer();
 
     final app = ProviderScope(
       overrides: [
@@ -46,6 +47,7 @@ void main() {
         updateCheckerProvider.overrideWithValue(checker),
         apkDownloaderProvider.overrideWithValue(downloader),
         apkInstallerProvider.overrideWithValue(installer),
+        bannerSharerProvider.overrideWithValue(sharer),
         clockProvider.overrideWithValue(
           () => now ?? DateTime.utc(2027, 1, 2, 10, 0),
         ),
@@ -110,28 +112,30 @@ void main() {
     },
   );
 
-  testWidgets('new signed-in user enters immediately and sees UPI setup', (
-    tester,
-  ) async {
-    const user = AuthUser(uid: 'new-user-010', displayName: 'Aarav');
-    final authRepo = FakeAuthRepository(initialUser: user);
-    addTearDown(authRepo.dispose);
-    final progressRepo = FakeProgressRepository();
-    addTearDown(progressRepo.dispose);
+  testWidgets(
+    'new signed-in user enters Home directly and clears legacy UPI keys',
+    (tester) async {
+      const user = AuthUser(uid: 'new-user-010', displayName: 'Aarav');
+      final authRepo = FakeAuthRepository(initialUser: user);
+      addTearDown(authRepo.dispose);
+      final progressRepo = FakeProgressRepository();
+      addTearDown(progressRepo.dispose);
+      final store = FakeLocalStore();
 
-    await tester.pumpWidget(
-      buildApp(authRepo: authRepo, progressRepo: progressRepo),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        buildApp(
+          authRepo: authRepo,
+          progressRepo: progressRepo,
+          localStore: store,
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Add your UPI ID'), findsOneWidget);
-    expect(find.text(AppConfig.deviceOnlyNote), findsNWidgets(2));
-
-    await tester.tap(find.text('Skip for now'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('TOTAL SAVED'), findsOneWidget);
-  });
+      expect(find.text('TOTAL SAVED'), findsOneWidget);
+      expect(find.text('Add your UPI ID'), findsNothing);
+      expect(store.clearedLegacy, isTrue);
+    },
+  );
 
   testWidgets('pre-launch shows countdown and locks days', (tester) async {
     const user = AuthUser(uid: 'user-003', displayName: 'Kabir');
@@ -146,19 +150,11 @@ void main() {
       ),
     );
     addTearDown(progressRepo.dispose);
-    final store = FakeLocalStore(
-      upiSettings: const UpiSettings(
-        upiId: '9876543210@jio',
-        accountName: 'Kabir',
-        setupCompleted: true,
-      ),
-    );
 
     await tester.pumpWidget(
       buildApp(
         authRepo: authRepo,
         progressRepo: progressRepo,
-        localStore: store,
         now: DateTime.utc(2026, 12, 26, 12, 0),
       ),
     );
@@ -178,228 +174,190 @@ void main() {
     await tester.tap(find.text('1'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Pay Rs 1 to your savings UPI?'), findsNothing);
+    expect(find.text('Save Rs 1'), findsNothing);
     expect(
       find.text('Starts 1 Jan 2027. Days unlock on launch day.'),
       findsOneWidget,
     );
   });
 
-  testWidgets('pending payment recovers: Yes ticks and undo reverts total', (
-    tester,
-  ) async {
-    const user = AuthUser(uid: 'user-020', displayName: 'Meera');
+  testWidgets(
+    'tapping a day confirms saved immediately and undo reverts total',
+    (tester) async {
+      const user = AuthUser(uid: 'user-020', displayName: 'Meera');
+      final authRepo = FakeAuthRepository(initialUser: user);
+      addTearDown(authRepo.dispose);
+      final progressRepo = FakeProgressRepository(
+        initialProgress: const UserProgress(
+          uid: 'user-020',
+          name: 'Meera',
+          visible: false,
+          days: [1, 2],
+        ),
+      );
+      addTearDown(progressRepo.dispose);
+
+      await tester.pumpWidget(
+        buildApp(authRepo: authRepo, progressRepo: progressRepo),
+      );
+      await tester.pumpAndSettle();
+
+      final scrollable = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.text('250'),
+        250,
+        scrollable: scrollable,
+      );
+      await tester.ensureVisible(find.text('250'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('250'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Save Rs 250'), findsOneWidget);
+      expect(find.text('DID YOU SAVE Rs 250?'), findsOneWidget);
+      expect(find.text('UPI ID'), findsNothing);
+      await tester.tap(find.text('Yes, I saved Rs 250'));
+      await tester.pumpAndSettle();
+
+      expect(progressRepo.current?.days, [1, 2, 250]);
+      await tester.scrollUntilVisible(
+        find.text('Rs 253'),
+        -400,
+        scrollable: scrollable,
+      );
+      expect(find.text('Rs 253'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Paid'),
+        250,
+        scrollable: scrollable,
+      );
+      await tester.ensureVisible(find.text('Paid'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Paid'));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('250'),
+        250,
+        scrollable: scrollable,
+      );
+      await tester.tap(find.text('250'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Remove tick for day 250?'), findsOneWidget);
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+
+      expect(progressRepo.current?.days, [1, 2]);
+      await tester.scrollUntilVisible(
+        find.text('Rs 3'),
+        -400,
+        scrollable: scrollable,
+      );
+      expect(find.text('Rs 3'), findsOneWidget);
+    },
+  );
+
+  testWidgets('tapping Not yet leaves day unpaid', (tester) async {
+    const user = AuthUser(uid: 'user-024', displayName: 'Dev');
     final authRepo = FakeAuthRepository(initialUser: user);
     addTearDown(authRepo.dispose);
     final progressRepo = FakeProgressRepository(
       initialProgress: const UserProgress(
-        uid: 'user-020',
-        name: 'Meera',
-        visible: false,
-        days: [1, 2],
-      ),
-    );
-    addTearDown(progressRepo.dispose);
-    final store = FakeLocalStore(
-      upiSettings: const UpiSettings(
-        upiId: '9876543210@jio',
-        accountName: 'Meera',
-        setupCompleted: true,
-      ),
-      pendingPaymentDay: 250,
-    );
-
-    await tester.pumpWidget(
-      buildApp(
-        authRepo: authRepo,
-        progressRepo: progressRepo,
-        localStore: store,
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Did the payment of Rs 250 go through?'), findsOneWidget);
-    await tester.tap(find.text('Yes'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Rs 253'), findsOneWidget);
-    expect(await store.readPendingPaymentDay(), isNull);
-
-    final scrollable = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(
-      find.text('Paid'),
-      250,
-      scrollable: scrollable,
-    );
-    await tester.ensureVisible(find.text('Paid'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Paid'));
-    await tester.pumpAndSettle();
-
-    await tester.scrollUntilVisible(
-      find.text('250'),
-      250,
-      scrollable: scrollable,
-    );
-    await tester.tap(find.text('250'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Remove tick for day 250?'), findsOneWidget);
-    await tester.tap(find.text('Remove'));
-    await tester.pumpAndSettle();
-
-    await tester.drag(scrollable, const Offset(0, 600));
-    await tester.pumpAndSettle();
-    expect(find.text('Rs 3'), findsOneWidget);
-  });
-
-  testWidgets('pending payment recovers: No leaves day unpaid', (tester) async {
-    const user = AuthUser(uid: 'user-022', displayName: 'Nikhil');
-    final authRepo = FakeAuthRepository(initialUser: user);
-    addTearDown(authRepo.dispose);
-    final progressRepo = FakeProgressRepository(
-      initialProgress: const UserProgress(
-        uid: 'user-022',
-        name: 'Nikhil',
-        visible: false,
-        days: [1, 2],
-      ),
-    );
-    addTearDown(progressRepo.dispose);
-    final store = FakeLocalStore(
-      upiSettings: const UpiSettings(
-        upiId: '9876543210@jio',
-        accountName: 'Nikhil',
-        setupCompleted: true,
-      ),
-      pendingPaymentDay: 125,
-    );
-
-    await tester.pumpWidget(
-      buildApp(
-        authRepo: authRepo,
-        progressRepo: progressRepo,
-        localStore: store,
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Did the payment of Rs 125 go through?'), findsOneWidget);
-    await tester.tap(find.text('No'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Rs 3'), findsOneWidget);
-    expect(progressRepo.current?.days, [1, 2]);
-    expect(await store.readPendingPaymentDay(), isNull);
-  });
-
-  testWidgets('no UPI app installed shows copy fallback dialog', (
-    tester,
-  ) async {
-    const user = AuthUser(uid: 'user-021', displayName: 'Dev');
-    final authRepo = FakeAuthRepository(initialUser: user);
-    addTearDown(authRepo.dispose);
-    final progressRepo = FakeProgressRepository(
-      initialProgress: const UserProgress(
-        uid: 'user-021',
+        uid: 'user-024',
         name: 'Dev',
         visible: false,
-        days: [],
+        days: [1, 2],
       ),
     );
     addTearDown(progressRepo.dispose);
-    final store = FakeLocalStore(
-      upiSettings: const UpiSettings(
-        upiId: '9876543210@jio',
-        accountName: 'Dev',
-        setupCompleted: true,
-      ),
-    );
-    final launcher = FakeExternalLauncher(
-      upiOutcome: ExternalLaunchOutcome.unavailable,
-    );
 
     await tester.pumpWidget(
-      buildApp(
-        authRepo: authRepo,
-        progressRepo: progressRepo,
-        localStore: store,
-        launcher: launcher,
-      ),
+      buildApp(authRepo: authRepo, progressRepo: progressRepo),
     );
     await tester.pumpAndSettle();
 
     final scrollable = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(
-      find.text('1'),
+      find.text('10'),
       250,
       scrollable: scrollable,
     );
-    await tester.ensureVisible(find.text('1'));
+    await tester.ensureVisible(find.text('10'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('1'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Pay Rs 1 to your savings UPI?'), findsOneWidget);
-    await tester.tap(find.text('Pay Rs 1'));
+    await tester.tap(find.text('10'));
     await tester.pumpAndSettle();
 
-    expect(find.text('No UPI app found'), findsOneWidget);
-    expect(find.text('9876543210@jio'), findsOneWidget);
-    expect(launcher.launchedUpiUris, hasLength(1));
-    expect(launcher.launchedUpiUris.first.queryParameters['am'], '1.00');
+    expect(find.text('Save Rs 10'), findsOneWidget);
+    await tester.tap(find.text('Not yet'));
+    await tester.pumpAndSettle();
+
+    expect(progressRepo.current?.days, [1, 2]);
   });
 
-  testWidgets('Members tab displays visible members and opens read-only grid', (
-    tester,
-  ) async {
-    const user = AuthUser(uid: 'user-030', displayName: 'Riya');
-    final authRepo = FakeAuthRepository(initialUser: user);
-    addTearDown(authRepo.dispose);
-    final progressRepo = FakeProgressRepository(
-      initialProgress: const UserProgress(
-        uid: 'user-030',
-        name: 'Riya',
-        visible: false,
-        days: [],
-      ),
-      initialVisibleMembers: const [
-        UserProgress(uid: 'bob', name: 'Bob', visible: true, days: [1, 2, 250]),
-      ],
-    );
-    addTearDown(progressRepo.dispose);
-    final store = FakeLocalStore(
-      upiSettings: const UpiSettings(
-        upiId: '9876543210@jio',
-        accountName: 'Riya',
-        setupCompleted: true,
-      ),
-    );
+  testWidgets(
+    'Members leaderboard ranks by streak, switches to total, and opens read-only grid',
+    (tester) async {
+      const user = AuthUser(uid: 'user-030', displayName: 'Riya');
+      final authRepo = FakeAuthRepository(initialUser: user);
+      addTearDown(authRepo.dispose);
+      final progressRepo = FakeProgressRepository(
+        initialProgress: const UserProgress(
+          uid: 'user-030',
+          name: 'Riya',
+          visible: false,
+          days: [],
+        ),
+        initialVisibleMembers: const [
+          UserProgress(uid: 'bob', name: 'Bob', visible: true, days: [1, 250]),
+          UserProgress(
+            uid: 'anaya',
+            name: 'Anaya',
+            visible: true,
+            days: [1, 2, 3, 4],
+          ),
+        ],
+      );
+      addTearDown(progressRepo.dispose);
 
-    await tester.pumpWidget(
-      buildApp(
-        authRepo: authRepo,
-        progressRepo: progressRepo,
-        localStore: store,
-      ),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        buildApp(
+          authRepo: authRepo,
+          progressRepo: progressRepo,
+          now: DateTime.utc(2027, 1, 4, 10, 0),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Members'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Members'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Bob'), findsOneWidget);
-    expect(find.text('Rs 253'), findsOneWidget);
+      // Streak sort puts Anaya (4-day streak) ahead of Bob (0 active streak).
+      expect(find.text('#1'), findsOneWidget);
+      expect(find.text('#2'), findsOneWidget);
+      expect(find.text('Anaya'), findsOneWidget);
+      expect(find.text('4 days'), findsOneWidget);
 
-    await tester.tap(find.text('Bob'));
-    await tester.pumpAndSettle();
+      // Switching to Total saved puts Bob (Rs 251) first.
+      await tester.tap(find.text('Total saved'));
+      await tester.pumpAndSettle();
+      expect(find.text('Rs 251'), findsOneWidget);
 
-    expect(find.text('READ-ONLY VIEW'), findsOneWidget);
-    expect(
-      find.text('3 / 365 days completed · Remaining Rs 66,542'),
-      findsOneWidget,
-    );
-  });
+      await tester.ensureVisible(find.text('Anaya'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Anaya'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('READ-ONLY VIEW'), findsOneWidget);
+      expect(find.text('ACTIVE STREAK'), findsOneWidget);
+      expect(find.text('4 d'), findsNWidgets(2));
+      expect(
+        find.text('4 / 365 days completed · Remaining Rs 66,785'),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('Home update banner downloads and invokes installer in one tap', (
     tester,
@@ -416,21 +374,14 @@ void main() {
       ),
     );
     addTearDown(progressRepo.dispose);
-    final store = FakeLocalStore(
-      upiSettings: const UpiSettings(
-        upiId: '9876543210@jio',
-        accountName: 'Asha',
-        setupCompleted: true,
-      ),
-    );
     final checker = FakeUpdateChecker(
       update: UpdateInfo(
-        latestVersion: 'v1.0.3',
+        latestVersion: 'v1.0.4',
         releaseUrl: Uri.parse(
-          'https://github.com/Nikhilesh-CS/rupee-rise/releases/tag/v1.0.3',
+          'https://github.com/Nikhilesh-CS/rupee-rise/releases/tag/v1.0.4',
         ),
         apkDownloadUrl: Uri.parse(
-          'https://github.com/Nikhilesh-CS/rupee-rise/releases/download/v1.0.3/RupeeRise.apk',
+          'https://github.com/Nikhilesh-CS/rupee-rise/releases/download/v1.0.4/RupeeRise.apk',
         ),
         sha256: 'a' * 64,
       ),
@@ -442,7 +393,6 @@ void main() {
       buildApp(
         authRepo: authRepo,
         progressRepo: progressRepo,
-        localStore: store,
         updateChecker: checker,
         apkDownloader: downloader,
         apkInstaller: installer,
@@ -450,12 +400,48 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('New version available (v1.0.3).'), findsOneWidget);
+    expect(find.text('New version available (v1.0.4).'), findsOneWidget);
     await tester.tap(find.text('Update'));
     await tester.pumpAndSettle();
 
     expect(downloader.calls, 1);
     expect(installer.installedPaths, hasLength(1));
-    expect(find.text('v1.0.3 ready to install.'), findsOneWidget);
+    expect(find.text('v1.0.4 ready to install.'), findsOneWidget);
+  });
+
+  testWidgets('Share streak opens banner with website URL and shares PNG', (
+    tester,
+  ) async {
+    const user = AuthUser(uid: 'user-050', displayName: 'Nikhil');
+    final authRepo = FakeAuthRepository(initialUser: user);
+    addTearDown(authRepo.dispose);
+    final progressRepo = FakeProgressRepository(
+      initialProgress: const UserProgress(
+        uid: 'user-050',
+        name: 'Nikhil',
+        visible: true,
+        days: [1, 2, 3],
+      ),
+    );
+    addTearDown(progressRepo.dispose);
+    final sharer = FakeBannerSharer();
+
+    await tester.pumpWidget(
+      buildApp(
+        authRepo: authRepo,
+        progressRepo: progressRepo,
+        bannerSharer: sharer,
+        now: DateTime.utc(2027, 1, 3, 10, 0),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('3-day streak'), findsOneWidget);
+    await tester.tap(find.text('Share streak'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('3-DAY STREAK'), findsOneWidget);
+    expect(find.text(AppConfig.websiteUrl), findsOneWidget);
+    expect(find.text('Share banner'), findsOneWidget);
   });
 }

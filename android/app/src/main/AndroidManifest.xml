@@ -11,6 +11,7 @@
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:usesCleartextTraffic="false"
         android:enableOnBackInvokedCallback="true">
         <activity
@@ -48,15 +49,6 @@
     </application>
 
     <queries>
-        <!-- Required on Android 11+ to discover installed UPI apps for upi://pay deep links -->
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="upi" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="upi" android:host="pay" />
-        </intent>
         <!-- Required to open release links as a fallback -->
         <intent>
             <action android:name="android.intent.action.VIEW" />

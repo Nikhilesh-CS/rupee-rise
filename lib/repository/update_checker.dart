@@ -70,7 +70,8 @@ class GitHubReleaseUpdateChecker implements UpdateChecker {
       final releaseUri = Uri.tryParse(htmlUrl);
       if (releaseUri == null ||
           releaseUri.scheme != 'https' ||
-          releaseUri.host != 'github.com') {
+          releaseUri.host != 'github.com' ||
+          !releaseUri.path.startsWith('/$_githubRepo/releases/')) {
         return null;
       }
 
@@ -113,7 +114,10 @@ class GitHubReleaseUpdateChecker implements UpdateChecker {
         final url = item['browser_download_url'];
         if (url is String && url.startsWith(allowedPrefix)) {
           final parsed = Uri.tryParse(url);
-          if (parsed != null && parsed.scheme == 'https') {
+          if (parsed != null &&
+              parsed.scheme == 'https' &&
+              parsed.host == 'github.com' &&
+              !parsed.path.contains('..')) {
             apkUri = parsed;
           }
         }

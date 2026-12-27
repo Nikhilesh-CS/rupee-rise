@@ -2,10 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rupee_rise/model/app_settings.dart';
 import 'package:rupee_rise/repository/apk_updater.dart';
+import 'package:rupee_rise/repository/banner_sharer.dart';
+import 'package:rupee_rise/repository/external_launcher.dart';
 import 'package:rupee_rise/repository/local_store.dart';
 import 'package:rupee_rise/repository/reminder_service.dart';
 import 'package:rupee_rise/repository/update_checker.dart';
-import 'package:rupee_rise/repository/upi_launcher.dart';
 
 /// Injectable clock so launch-date locking can be tested deterministically.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
@@ -32,62 +33,9 @@ final apkInstallerProvider = Provider<ApkInstaller>(
   (ref) => const MethodChannelApkInstaller(),
 );
 
-/// Device-only UPI ID and setup completion state.
-final upiSettingsProvider =
-    AsyncNotifierProvider<UpiSettingsController, UpiSettings>(
-      UpiSettingsController.new,
-    );
-
-class UpiSettingsController extends AsyncNotifier<UpiSettings> {
-  @override
-  Future<UpiSettings> build() {
-    return ref.watch(localStoreProvider).readUpiSettings();
-  }
-
-  Future<void> save({
-    required String upiId,
-    required String accountName,
-  }) async {
-    final store = ref.read(localStoreProvider);
-    await store.saveUpiSettings(upiId: upiId, accountName: accountName);
-    state = AsyncData(
-      UpiSettings(upiId: upiId, accountName: accountName, setupCompleted: true),
-    );
-  }
-
-  Future<void> skipSetup() async {
-    await ref.read(localStoreProvider).markUpiSetupDone();
-    final current = state.valueOrNull ?? const UpiSettings();
-    state = AsyncData(current.copyWith(setupCompleted: true));
-  }
-
-  Future<void> reset() async {
-    state = const AsyncData(UpiSettings());
-  }
-}
-
-/// Persisted pending payment day so a killed app asks again on next launch.
-final pendingPaymentDayProvider =
-    AsyncNotifierProvider<PendingPaymentController, int?>(
-      PendingPaymentController.new,
-    );
-
-class PendingPaymentController extends AsyncNotifier<int?> {
-  @override
-  Future<int?> build() {
-    return ref.watch(localStoreProvider).readPendingPaymentDay();
-  }
-
-  Future<void> setPending(int day) async {
-    await ref.read(localStoreProvider).setPendingPaymentDay(day);
-    state = AsyncData(day);
-  }
-
-  Future<void> clear() async {
-    await ref.read(localStoreProvider).clearPendingPaymentDay();
-    state = const AsyncData(null);
-  }
-}
+final bannerSharerProvider = Provider<BannerSharer>(
+  (ref) => const MethodChannelBannerSharer(),
+);
 
 /// Device-only daily reminder preferences.
 final reminderSettingsProvider =
@@ -116,6 +64,28 @@ class ReminderSettingsController extends AsyncNotifier<ReminderSettings> {
   Future<void> reset() async {
     await ref.read(reminderServiceProvider).cancelAll();
     state = const AsyncData(ReminderSettings());
+  }
+}
+
+/// Device-only opt-in switch for friend streak celebration notifications.
+final communityAlertsEnabledProvider =
+    AsyncNotifierProvider<CommunityAlertsController, bool>(
+      CommunityAlertsController.new,
+    );
+
+class CommunityAlertsController extends AsyncNotifier<bool> {
+  @override
+  Future<bool> build() {
+    return ref.watch(localStoreProvider).readCommunityAlertsEnabled();
+  }
+
+  Future<void> setEnabled(bool enabled) async {
+    await ref.read(localStoreProvider).saveCommunityAlertsEnabled(enabled);
+    state = AsyncData(enabled);
+  }
+
+  Future<void> reset() async {
+    state = const AsyncData(false);
   }
 }
 

@@ -7,8 +7,6 @@ import 'package:rupee_rise/app/theme.dart';
 import 'package:rupee_rise/model/app_settings.dart';
 import 'package:rupee_rise/model/auth_state.dart';
 import 'package:rupee_rise/model/challenge.dart';
-import 'package:rupee_rise/model/upi_link.dart';
-import 'package:rupee_rise/repository/upi_launcher.dart';
 import 'package:rupee_rise/state/app_providers.dart';
 import 'package:rupee_rise/state/auth_providers.dart';
 import 'package:rupee_rise/state/progress_providers.dart';
@@ -20,6 +18,7 @@ import 'package:rupee_rise/ui/common/glass_card.dart';
 import 'package:rupee_rise/ui/common/hero_header.dart';
 import 'package:rupee_rise/ui/common/pill_button.dart';
 import 'package:rupee_rise/ui/pay/pay_sheets.dart';
+import 'package:rupee_rise/ui/share/streak_share_sheet.dart';
 
 enum DayViewMode { grid, list }
 
@@ -32,8 +31,7 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen>
-    with WidgetsBindingObserver {
+class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
 
@@ -41,34 +39,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   DayFilter _filter = DayFilter.all;
   int? _searchDay;
   String? _ensuredUid;
-  bool _isPromptingOutcome = false;
-  bool _checkedInitialPending = false;
-  bool _awaitingReturnFromUpi = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_ensureProfileInitialized());
-      unawaited(_checkPendingPaymentIfNeeded());
     });
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _awaitingReturnFromUpi) {
-      _awaitingReturnFromUpi = false;
-      unawaited(_checkPendingPaymentIfNeeded(force: true));
-    }
   }
 
   Future<void> _ensureProfileInitialized() async {
@@ -83,51 +67,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           .ensureProfileExists(uid: gate.user.uid, name: gate.user.displayName);
     } catch (_) {
       // Offline or transient write failure; Firestore snapshots/retry remain active.
-    }
-  }
-
-  Future<void> _checkPendingPaymentIfNeeded({bool force = false}) async {
-    if (!mounted || _isPromptingOutcome) {
-      return;
-    }
-    if (!ref.read(introCompletedProvider)) {
-      return;
-    }
-    if (!force && _checkedInitialPending) {
-      return;
-    }
-    _checkedInitialPending = true;
-
-    final pendingDay = await ref.read(pendingPaymentDayProvider.future);
-    if (pendingDay == null || !mounted) {
-      return;
-    }
-
-    _isPromptingOutcome = true;
-    try {
-      final paid = await showPaymentOutcomeDialog(context, day: pendingDay);
-      await ref.read(pendingPaymentDayProvider.notifier).clear();
-
-      if (paid) {
-        final gate = ref.read(authGateProvider);
-        if (gate is AuthGateMember) {
-          await _ensureProfileInitialized();
-          await ref
-              .read(progressRepositoryProvider)
-              .addDay(uid: gate.user.uid, day: pendingDay);
-          if (mounted) {
-            _showSnack('Day $pendingDay ticked (${formatRupees(pendingDay)}).');
-          }
-        }
-      } else if (mounted) {
-        _showSnack('Day $pendingDay left unpaid.');
-      }
-    } catch (_) {
-      if (mounted) {
-        _showSnack('Could not save right now. Check connection and try again.');
-      }
-    } finally {
-      _isPromptingOutcome = false;
     }
   }
 
@@ -166,58 +105,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       return;
     }
 
-    final upiSettings = await ref.read(upiSettingsProvider.future);
-    if (!mounted) {
-      return;
-    }
-    if (!upiSettings.hasUpiId) {
-      final openProfile = await showMissingUpiPrompt(context);
-      if (openProfile) {
-        ref.read(shellTabIndexProvider.notifier).state = 2;
-      }
+    final saved = await showPayConfirmSheet(context, day: day);
+    if (!saved || !mounted) {
       return;
     }
 
-    final proceed = await showPayConfirmSheet(context, day: day);
-    if (!proceed || !mounted) {
-      return;
-    }
-
-    final upiId = upiSettings.upiId!;
-    final Uri payUri;
     try {
-      payUri = UpiLink.buildPayUri(
-        upiId: upiId,
-        accountName: upiSettings.accountName.isEmpty
-            ? gate.user.displayName
-            : upiSettings.accountName,
-        day: day,
-      );
-    } on ArgumentError {
-      _showSnack('Saved UPI ID is invalid. Update it in Profile.');
-      ref.read(shellTabIndexProvider.notifier).state = 2;
-      return;
-    }
-
-    // Persist pending day BEFORE launching the external UPI app so the app
-    // still asks for confirmation if Android kills the process while paying.
-    await ref.read(pendingPaymentDayProvider.notifier).setPending(day);
-    final outcome = await ref
-        .read(externalLauncherProvider)
-        .launchUpiUri(payUri);
-
-    if (!mounted) {
-      return;
-    }
-    if (outcome == ExternalLaunchOutcome.unavailable) {
-      await ref.read(pendingPaymentDayProvider.notifier).clear();
+      await _ensureProfileInitialized();
+      await ref
+          .read(progressRepositoryProvider)
+          .addDay(uid: gate.user.uid, day: day);
       if (mounted) {
-        await showNoUpiAppDialog(context, upiId: upiId, day: day);
+        _showSnack('Day $day saved (${formatRupees(day)}).');
       }
-      return;
+    } catch (_) {
+      if (mounted) {
+        _showSnack('Could not save right now. Check connection and try again.');
+      }
     }
-
-    _awaitingReturnFromUpi = true;
   }
 
   void _onSearchChanged(String raw) {
@@ -244,14 +149,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<bool>(introCompletedProvider, (previous, next) {
-      if (next && previous != true) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          unawaited(_checkPendingPaymentIfNeeded());
-        });
-      }
-    });
-
     final now = ref.watch(clockProvider)();
     final isLaunched = ChallengeMath.isLaunched(now);
     final daysUntilLaunch = ChallengeMath.daysUntilLaunch(now);
@@ -310,6 +207,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           final remaining = ChallengeMath.remainingAmount(paidList);
           final completed = paidSet.length;
           final fraction = ChallengeMath.progressFraction(paidList);
+          final activeStreak = ChallengeMath.currentStreak(paidList, now);
+          final bestStreak = ChallengeMath.longestStreak(paidList);
+          final displayName = progress?.name ?? memberName;
           final isOffline =
               (progress?.fromCache ?? false) ||
               (gate is AuthGateMember && gate.fromCache);
@@ -340,10 +240,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                             remaining: remaining,
                             completed: completed,
                             fraction: fraction,
+                            activeStreak: activeStreak,
                             isLaunched: isLaunched,
                             daysUntilLaunch: daysUntilLaunch,
                             isOffline: isOffline,
                             pendingSync: pendingSync,
+                            onShare: () => showStreakShareSheet(
+                              context,
+                              memberName: displayName,
+                              activeStreak: activeStreak,
+                              bestStreak: bestStreak,
+                              totalSaved: totalSaved,
+                              completedDays: completed,
+                            ),
                           ),
                         ),
                       ),
@@ -521,20 +430,24 @@ class _StatsGlassCard extends StatelessWidget {
     required this.remaining,
     required this.completed,
     required this.fraction,
+    required this.activeStreak,
     required this.isLaunched,
     required this.daysUntilLaunch,
     required this.isOffline,
     required this.pendingSync,
+    required this.onShare,
   });
 
   final int totalSaved;
   final int remaining;
   final int completed;
   final double fraction;
+  final int activeStreak;
   final bool isLaunched;
   final int daysUntilLaunch;
   final bool isOffline;
   final bool pendingSync;
+  final VoidCallback onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -620,6 +533,48 @@ class _StatsGlassCard extends StatelessWidget {
               ),
             ],
           ),
+          if (completed > 0 || activeStreak > 0) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                if (activeStreak > 0)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.local_fire_department_rounded,
+                        size: 18,
+                        color: AppColors.cyberYellow,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '$activeStreak-day streak',
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: AppColors.cyberYellow,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: onShare,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.onyx,
+                    backgroundColor: AppColors.cyberYellow,
+                    minimumSize: const Size(48, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    shape: const StadiumBorder(),
+                  ),
+                  icon: const Icon(Icons.share_rounded, size: 16),
+                  label: Text(
+                    activeStreak > 0 ? 'Share streak' : 'Share',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

@@ -6,7 +6,7 @@ import 'package:rupee_rise/model/challenge.dart';
 /// Represents a member's `users/{uid}` document in Cloud Firestore.
 ///
 /// The total saved amount is never stored in Firestore; it is always derived
-/// from [days]. UPI IDs and payment details never enter this model.
+/// from [days]. Bank and payment details never enter this model.
 @immutable
 class UserProgress {
   const UserProgress({
@@ -33,6 +33,8 @@ class UserProgress {
   int get remainingAmount => ChallengeMath.remainingAmount(days);
   int get completedCount => days.length;
   double get progressFraction => ChallengeMath.progressFraction(days);
+  int get longestStreak => ChallengeMath.longestStreak(days);
+  int currentStreak(DateTime now) => ChallengeMath.currentStreak(days, now);
 
   bool isDayPaid(int day) => days.contains(day);
 
@@ -100,7 +102,7 @@ class UserProgress {
   }
 
   /// Returns a JSON-encodable map for the user's Profile data export.
-  /// Intentionally excludes UPI IDs, emails, and any payment-app details.
+  /// Intentionally excludes emails and any bank or payment details.
   Map<String, Object?> toExportJson() {
     return {
       'app': AppConfig.appName,
@@ -114,7 +116,7 @@ class UserProgress {
       'updatedAt': updatedAt?.toIso8601String(),
       'note':
           'RupeeRise stores only your display name, sharing switch, and ticked days online. '
-          'Your UPI ID stays only on your phone and is never included in cloud records.',
+          'RupeeRise never asks for or stores bank or payment details.',
     };
   }
 

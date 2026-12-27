@@ -49,7 +49,7 @@
   if (isLaunched) {
     if (badgeEl) badgeEl.textContent = "Live";
     if (countdownEl) {
-      countdownEl.textContent = "2027 challenge is live. Pay any day in any order.";
+      countdownEl.textContent = "2027 challenge is live. Save any day in any order.";
     }
   } else {
     const diffDays = Math.max(

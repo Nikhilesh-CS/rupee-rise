@@ -8,7 +8,6 @@ import 'package:rupee_rise/app/theme.dart';
 import 'package:rupee_rise/model/app_settings.dart';
 import 'package:rupee_rise/model/auth_state.dart';
 import 'package:rupee_rise/model/challenge.dart';
-import 'package:rupee_rise/model/upi_link.dart';
 import 'package:rupee_rise/model/user_progress.dart';
 import 'package:rupee_rise/state/app_providers.dart';
 import 'package:rupee_rise/state/auth_providers.dart';
@@ -25,21 +24,14 @@ class ProfileScreen extends ConsumerStatefulWidget {
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   final _nameController = TextEditingController();
-  final _upiController = TextEditingController();
-  final _accountNameController = TextEditingController();
   bool _hydratedName = false;
-  bool _hydratedUpi = false;
   String? _nameError;
-  String? _upiError;
   bool _savingName = false;
-  bool _savingUpi = false;
   bool _clearing = false;
 
   @override
   void dispose() {
     _nameController.dispose();
-    _upiController.dispose();
-    _accountNameController.dispose();
     super.dispose();
   }
 
@@ -76,30 +68,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       if (mounted) {
         setState(() => _savingName = false);
       }
-    }
-  }
-
-  Future<void> _saveUpi() async {
-    final normalized = UpiLink.normalizeUpiId(_upiController.text);
-    if (!UpiLink.isValidUpiId(normalized)) {
-      setState(
-        () => _upiError = 'Enter a valid UPI ID (for example: number@jio).',
-      );
-      return;
-    }
-    setState(() {
-      _upiError = null;
-      _savingUpi = true;
-    });
-    await ref
-        .read(upiSettingsProvider.notifier)
-        .save(
-          upiId: normalized,
-          accountName: _accountNameController.text.trim(),
-        );
-    if (mounted) {
-      setState(() => _savingUpi = false);
-      _showSnack('UPI ID saved on this phone only.');
     }
   }
 
@@ -254,7 +222,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
           ),
           content: Text(
-            'This clears your ticked days, turns sharing off, erases your saved UPI ID and reminder from this phone, and signs you out. '
+            'This clears your ticked days, turns sharing off, resets your reminder preference on this phone, and signs you out. '
             'To delete your account document permanently, ask the owner.',
             style: textTheme.bodyMedium?.copyWith(
               color: AppColors.subHeaderOnDark,
@@ -292,8 +260,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     try {
       await ref.read(progressRepositoryProvider).clearMyData(uid: uid);
       await ref.read(localStoreProvider).wipeAll();
-      await ref.read(upiSettingsProvider.notifier).reset();
       await ref.read(reminderSettingsProvider.notifier).reset();
+      await ref.read(communityAlertsEnabledProvider.notifier).reset();
       await ref.read(authGateProvider.notifier).signOut();
     } catch (_) {
       if (mounted) {
@@ -311,8 +279,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final gate = ref.watch(authGateProvider);
     final user = gate is AuthGateMember ? gate.user : null;
     final progress = ref.watch(myProgressProvider).valueOrNull;
-    final upiAsync = ref.watch(upiSettingsProvider);
     final reminderAsync = ref.watch(reminderSettingsProvider);
+    final communityAlertsAsync = ref.watch(communityAlertsEnabledProvider);
     final now = ref.watch(clockProvider)();
     final isLaunched = ChallengeMath.isLaunched(now);
     final textTheme = Theme.of(context).textTheme;
@@ -321,16 +289,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       _nameController.text = progress?.name ?? user.displayName;
       _hydratedName = true;
     }
-    final upiSettings = upiAsync.valueOrNull;
-    if (!_hydratedUpi && upiSettings != null) {
-      _upiController.text = upiSettings.upiId ?? '';
-      _accountNameController.text = upiSettings.accountName.isEmpty
-          ? (user?.displayName ?? '')
-          : upiSettings.accountName;
-      _hydratedUpi = true;
-    }
 
     final reminder = reminderAsync.valueOrNull ?? const ReminderSettings();
+    final communityAlerts = communityAlertsAsync.valueOrNull ?? false;
 
     return Scaffold(
       backgroundColor: AppColors.onyx,
@@ -341,7 +302,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             const HeroHeader(
               eyebrow: 'Settings & Privacy',
               title: 'Profile',
-              subtitle: AppConfig.deviceOnlyNote,
+              subtitle: 'No bank or payment details ever stored.',
               bottomPadding: 52,
             ),
             Padding(
@@ -379,64 +340,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   const SizedBox(height: 14),
                   _SectionCard(
-                    eyebrow: upiSettings?.hasUpiId == true
-                        ? 'Your UPI ID (device only)'
-                        : 'Set my UPI ID (device only)',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (upiSettings?.hasUpiId != true) ...[
-                          Text(
-                            'No UPI ID saved on this phone yet. Add one before your first payment.',
-                            style: textTheme.bodyMedium?.copyWith(
-                              color: AppColors.cyberYellow,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                        ],
-                        TextField(
-                          controller: _upiController,
-                          keyboardType: TextInputType.emailAddress,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: AppColors.white,
-                          ),
-                          decoration: _inputDecoration(
-                            hint: 'example: number@jio',
-                            errorText: _upiError,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        TextField(
-                          controller: _accountNameController,
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: AppColors.white,
-                          ),
-                          decoration: _inputDecoration(
-                            hint: 'Savings account name (optional)',
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          AppConfig.deviceOnlyNote,
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: AppColors.subHeaderOnDark,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        PillButton(
-                          label: upiSettings?.hasUpiId == true
-                              ? 'Update UPI ID'
-                              : 'Set my UPI ID',
-                          isLoading: _savingUpi,
-                          onPressed: _saveUpi,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  _SectionCard(
                     eyebrow: 'Sharing',
                     child: SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -464,7 +367,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   const SizedBox(height: 14),
                   _SectionCard(
-                    eyebrow: 'Daily reminder (local, no server)',
+                    eyebrow: 'Notifications (local, no server)',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -472,7 +375,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           contentPadding: EdgeInsets.zero,
                           activeColor: AppColors.cyberYellow,
                           title: Text(
-                            'Remind me daily',
+                            'Daily saving nudges & tips',
                             style: textTheme.bodyMedium?.copyWith(
                               color: AppColors.white,
                               fontWeight: FontWeight.w700,
@@ -480,8 +383,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ),
                           subtitle: Text(
                             isLaunched
-                                ? 'Inexact local alert at ${reminder.formattedTime}.'
-                                : 'Saved for ${reminder.formattedTime}. Does not run before 1 Jan 2027.',
+                                ? 'Fresh realistic saving nudges at ${reminder.formattedTime}.'
+                                : 'Saved for ${reminder.formattedTime}. Starts on 1 Jan 2027.',
                             style: textTheme.bodyMedium?.copyWith(
                               color: AppColors.subHeaderOnDark,
                             ),
@@ -502,6 +405,50 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             reminder,
                             progress?.days ?? const [],
                           ),
+                        ),
+                        const Divider(color: AppColors.gray, height: 24),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          activeColor: AppColors.cyberYellow,
+                          title: Text(
+                            'Friend streak alerts',
+                            style: textTheme.bodyMedium?.copyWith(
+                              color: AppColors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          subtitle: Text(
+                            'Alerts for 2, 3, 5, 7, 10+ day friend streaks and a #1 leaderboard spotlight every 5 days.',
+                            style: textTheme.bodyMedium?.copyWith(
+                              color: AppColors.subHeaderOnDark,
+                            ),
+                          ),
+                          value: communityAlerts,
+                          onChanged: (enable) async {
+                            if (enable) {
+                              final granted = await ref
+                                  .read(reminderServiceProvider)
+                                  .requestPermission();
+                              if (!granted) {
+                                if (mounted) {
+                                  _showSnack(
+                                    'Notification permission is needed for streak alerts.',
+                                  );
+                                }
+                                return;
+                              }
+                            }
+                            await ref
+                                .read(communityAlertsEnabledProvider.notifier)
+                                .setEnabled(enable);
+                            if (mounted) {
+                              _showSnack(
+                                enable
+                                    ? 'Friend streak alerts turned on.'
+                                    : 'Friend streak alerts turned off.',
+                              );
+                            }
+                          },
                         ),
                       ],
                     ),
@@ -578,7 +525,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       children: [
                         Text(
                           'Online: your display name, sharing switch, and ticked days only. '
-                          'Device only: your UPI ID and reminder time.',
+                          'Device only: your reminder time.',
                           style: textTheme.bodyMedium?.copyWith(
                             color: AppColors.subHeaderOnDark,
                           ),

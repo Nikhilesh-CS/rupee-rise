@@ -76,4 +76,88 @@ abstract final class ChallengeMath {
     final day = istDate.difference(jan1).inDays + 1;
     return isValidDay(day) ? day : null;
   }
+
+  /// Milestone streak lengths that trigger community celebration alerts.
+  static const List<int> streakMilestones = [
+    2,
+    3,
+    5,
+    7,
+    10,
+    14,
+    21,
+    30,
+    50,
+    75,
+    100,
+    150,
+    200,
+    250,
+    300,
+    365,
+  ];
+
+  /// Longest consecutive run of ticked days anywhere in `1..365`.
+  static int longestStreak(Iterable<int> rawDays) {
+    final sorted = normalizeDays(rawDays);
+    if (sorted.isEmpty) {
+      return 0;
+    }
+    var best = 1;
+    var current = 1;
+    for (var i = 1; i < sorted.length; i++) {
+      if (sorted[i] == sorted[i - 1] + 1) {
+        current++;
+        if (current > best) {
+          best = current;
+        }
+      } else {
+        current = 1;
+      }
+    }
+    return best;
+  }
+
+  /// Current active consecutive-day streak ending on today (IST) or yesterday
+  /// (so users don't lose their streak before saving today). Returns 0 before
+  /// launch day.
+  static int currentStreak(Iterable<int> rawDays, DateTime now) {
+    if (!isLaunched(now)) {
+      return 0;
+    }
+    final paidSet = normalizeDays(rawDays).toSet();
+    if (paidSet.isEmpty) {
+      return 0;
+    }
+    final today = challengeDayForDate(now) ?? AppConfig.maxDay;
+    int cursor;
+    if (paidSet.contains(today)) {
+      cursor = today;
+    } else if (today > AppConfig.minDay && paidSet.contains(today - 1)) {
+      cursor = today - 1;
+    } else {
+      return 0;
+    }
+
+    var count = 0;
+    while (cursor >= AppConfig.minDay && paidSet.contains(cursor)) {
+      count++;
+      cursor--;
+    }
+    return count;
+  }
+
+  /// Returns the highest celebration milestone reached by [streak], or null if
+  /// below 2 consecutive days.
+  static int? highestCrossedMilestone(int streak) {
+    int? hit;
+    for (final milestone in streakMilestones) {
+      if (streak >= milestone) {
+        hit = milestone;
+      } else {
+        break;
+      }
+    }
+    return hit;
+  }
 }

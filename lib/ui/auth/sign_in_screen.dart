@@ -122,7 +122,7 @@ class SignInScreen extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Text(
-                'Your UPI ID stays only on this phone and is never sent to our servers.',
+                'We never ask for your UPI ID, bank details, or payment info.',
                 style: textTheme.bodyMedium?.copyWith(
                   color: AppColors.subHeaderOnDark,
                 ),
