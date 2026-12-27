@@ -62,10 +62,24 @@ class ReminderSettings {
 /// Result of comparing the installed version against the latest GitHub Release.
 @immutable
 class UpdateInfo {
-  const UpdateInfo({required this.latestVersion, required this.releaseUrl});
+  const UpdateInfo({
+    required this.latestVersion,
+    required this.releaseUrl,
+    this.apkDownloadUrl,
+    this.sha256,
+  });
 
   final String latestVersion;
   final Uri releaseUrl;
+  final Uri? apkDownloadUrl;
+  final String? sha256;
+
+  /// True only when both a direct GitHub Release APK URL and a verified 64-hex
+  /// SHA-256 digest are present.
+  bool get canDirectInstall =>
+      apkDownloadUrl != null &&
+      sha256 != null &&
+      RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(sha256!);
 }
 
 /// Returns true if [latest] (e.g. `v1.2.0` or `1.2.0`) is strictly newer than

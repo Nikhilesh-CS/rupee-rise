@@ -4,7 +4,7 @@ import 'package:rupee_rise/model/app_settings.dart';
 import 'package:rupee_rise/model/challenge.dart';
 
 /// Encrypted device-only storage for UPI details, pending payment recovery,
-/// and local reminder preferences. Nothing stored here is ever sent online.
+/// update notification dedupe, and local reminder preferences.
 abstract interface class LocalStore {
   Future<UpiSettings> readUpiSettings();
   Future<void> saveUpiSettings({
@@ -17,6 +17,8 @@ abstract interface class LocalStore {
   Future<void> clearPendingPaymentDay();
   Future<ReminderSettings> readReminderSettings();
   Future<void> saveReminderSettings(ReminderSettings settings);
+  Future<String?> readLastNotifiedUpdateVersion();
+  Future<void> saveLastNotifiedUpdateVersion(String version);
   Future<void> wipeAll();
 }
 
@@ -35,6 +37,7 @@ class SecureLocalStore implements LocalStore {
   static const String _keyReminderEnabled = 'reminder_enabled';
   static const String _keyReminderHour = 'reminder_hour_ist';
   static const String _keyReminderMinute = 'reminder_minute_ist';
+  static const String _keyLastNotifiedVersion = 'last_notified_update_version';
 
   final FlutterSecureStorage _storage;
 
@@ -122,6 +125,16 @@ class SecureLocalStore implements LocalStore {
       key: _keyReminderMinute,
       value: settings.minuteIst.clamp(0, 59).toString(),
     );
+  }
+
+  @override
+  Future<String?> readLastNotifiedUpdateVersion() {
+    return _storage.read(key: _keyLastNotifiedVersion);
+  }
+
+  @override
+  Future<void> saveLastNotifiedUpdateVersion(String version) {
+    return _storage.write(key: _keyLastNotifiedVersion, value: version);
   }
 
   @override

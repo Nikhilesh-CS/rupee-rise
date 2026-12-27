@@ -22,6 +22,8 @@ void main() {
     FakeExternalLauncher? launcher,
     FakeReminderService? reminderService,
     FakeUpdateChecker? updateChecker,
+    FakeApkDownloader? apkDownloader,
+    FakeApkInstaller? apkInstaller,
     DateTime? now,
     bool skipIntro = true,
     bool reduceMotion = true,
@@ -31,6 +33,8 @@ void main() {
     final extLauncher = launcher ?? FakeExternalLauncher();
     final reminders = reminderService ?? FakeReminderService();
     final checker = updateChecker ?? FakeUpdateChecker();
+    final downloader = apkDownloader ?? FakeApkDownloader();
+    final installer = apkInstaller ?? FakeApkInstaller();
 
     final app = ProviderScope(
       overrides: [
@@ -40,6 +44,8 @@ void main() {
         externalLauncherProvider.overrideWithValue(extLauncher),
         reminderServiceProvider.overrideWithValue(reminders),
         updateCheckerProvider.overrideWithValue(checker),
+        apkDownloaderProvider.overrideWithValue(downloader),
+        apkInstallerProvider.overrideWithValue(installer),
         clockProvider.overrideWithValue(
           () => now ?? DateTime.utc(2027, 1, 2, 10, 0),
         ),
@@ -393,5 +399,63 @@ void main() {
       find.text('3 / 365 days completed · Remaining Rs 66,542'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Home update banner downloads and invokes installer in one tap', (
+    tester,
+  ) async {
+    const user = AuthUser(uid: 'user-040', displayName: 'Asha');
+    final authRepo = FakeAuthRepository(initialUser: user);
+    addTearDown(authRepo.dispose);
+    final progressRepo = FakeProgressRepository(
+      initialProgress: const UserProgress(
+        uid: 'user-040',
+        name: 'Asha',
+        visible: false,
+        days: [],
+      ),
+    );
+    addTearDown(progressRepo.dispose);
+    final store = FakeLocalStore(
+      upiSettings: const UpiSettings(
+        upiId: '9876543210@jio',
+        accountName: 'Asha',
+        setupCompleted: true,
+      ),
+    );
+    final checker = FakeUpdateChecker(
+      update: UpdateInfo(
+        latestVersion: 'v1.0.3',
+        releaseUrl: Uri.parse(
+          'https://github.com/Nikhilesh-CS/rupee-rise/releases/tag/v1.0.3',
+        ),
+        apkDownloadUrl: Uri.parse(
+          'https://github.com/Nikhilesh-CS/rupee-rise/releases/download/v1.0.3/RupeeRise.apk',
+        ),
+        sha256: 'a' * 64,
+      ),
+    );
+    final downloader = FakeApkDownloader();
+    final installer = FakeApkInstaller();
+
+    await tester.pumpWidget(
+      buildApp(
+        authRepo: authRepo,
+        progressRepo: progressRepo,
+        localStore: store,
+        updateChecker: checker,
+        apkDownloader: downloader,
+        apkInstaller: installer,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('New version available (v1.0.3).'), findsOneWidget);
+    await tester.tap(find.text('Update'));
+    await tester.pumpAndSettle();
+
+    expect(downloader.calls, 1);
+    expect(installer.installedPaths, hasLength(1));
+    expect(find.text('v1.0.3 ready to install.'), findsOneWidget);
   });
 }

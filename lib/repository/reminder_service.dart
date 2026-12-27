@@ -67,14 +67,17 @@ abstract final class ReminderMath {
   }
 }
 
-/// Manages device-only local daily reminders without exact-alarm permissions.
+/// Manages device-only local daily reminders and update notifications
+/// without exact-alarm permissions.
 abstract interface class ReminderService {
   Future<bool> requestPermission();
+  Future<bool> areNotificationsEnabled();
   Future<void> syncSchedule({
     required ReminderSettings settings,
     required Iterable<int> paidDays,
     required DateTime now,
   });
+  Future<void> showUpdateNotification({required String version});
   Future<void> cancelAll();
 }
 
@@ -83,10 +86,17 @@ class LocalReminderService implements ReminderService {
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   static const int _dailyNotificationId = 202701;
-  static const String _channelId = 'rupeerise_daily_reminder';
-  static const String _channelName = 'Daily Savings Reminder';
-  static const String _channelDescription =
+  static const int _updateNotificationId = 202702;
+
+  static const String _reminderChannelId = 'rupeerise_daily_reminder';
+  static const String _reminderChannelName = 'Daily Savings Reminder';
+  static const String _reminderChannelDescription =
       'Optional daily reminder for your RupeeRise 2027 savings challenge.';
+
+  static const String _updateChannelId = 'rupeerise_updates';
+  static const String _updateChannelName = 'App Updates';
+  static const String _updateChannelDescription =
+      'Alerts you when a new version of RupeeRise is ready to install.';
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _initialized = false;
@@ -119,6 +129,19 @@ class LocalReminderService implements ReminderService {
   }
 
   @override
+  Future<bool> areNotificationsEnabled() async {
+    await _ensureInitialized();
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android == null) {
+      return false;
+    }
+    return (await android.areNotificationsEnabled()) ?? false;
+  }
+
+  @override
   Future<void> syncSchedule({
     required ReminderSettings settings,
     required Iterable<int> paidDays,
@@ -141,9 +164,9 @@ class LocalReminderService implements ReminderService {
 
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
-        _channelId,
-        _channelName,
-        channelDescription: _channelDescription,
+        _reminderChannelId,
+        _reminderChannelName,
+        channelDescription: _reminderChannelDescription,
         importance: Importance.defaultImportance,
         priority: Priority.defaultPriority,
       ),
@@ -157,6 +180,27 @@ class LocalReminderService implements ReminderService {
       details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.time,
+    );
+  }
+
+  @override
+  Future<void> showUpdateNotification({required String version}) async {
+    await _ensureInitialized();
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        _updateChannelId,
+        _updateChannelName,
+        channelDescription: _updateChannelDescription,
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+      ),
+    );
+
+    await _plugin.show(
+      _updateNotificationId,
+      'RupeeRise update available',
+      'Version $version is ready. Tap to open RupeeRise and update.',
+      details,
     );
   }
 

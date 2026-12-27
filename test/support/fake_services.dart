@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:rupee_rise/model/app_settings.dart';
 import 'package:rupee_rise/model/user_progress.dart';
+import 'package:rupee_rise/repository/apk_updater.dart';
 import 'package:rupee_rise/repository/local_store.dart';
 import 'package:rupee_rise/repository/progress_repository.dart';
 import 'package:rupee_rise/repository/reminder_service.dart';
@@ -122,6 +123,7 @@ class FakeLocalStore implements LocalStore {
   UpiSettings _upi;
   int? _pendingDay;
   ReminderSettings _reminder;
+  String? _lastNotifiedVersion;
   bool wiped = false;
 
   @override
@@ -161,11 +163,19 @@ class FakeLocalStore implements LocalStore {
       _reminder = settings;
 
   @override
+  Future<String?> readLastNotifiedUpdateVersion() async => _lastNotifiedVersion;
+
+  @override
+  Future<void> saveLastNotifiedUpdateVersion(String version) async =>
+      _lastNotifiedVersion = version;
+
+  @override
   Future<void> wipeAll() async {
     wiped = true;
     _upi = const UpiSettings();
     _pendingDay = null;
     _reminder = const ReminderSettings();
+    _lastNotifiedVersion = null;
   }
 }
 
@@ -190,14 +200,22 @@ class FakeExternalLauncher implements ExternalLauncher {
 }
 
 class FakeReminderService implements ReminderService {
-  FakeReminderService({this.grantPermission = true});
+  FakeReminderService({
+    this.grantPermission = true,
+    this.notificationsEnabled = true,
+  });
 
   bool grantPermission;
+  bool notificationsEnabled;
   bool cancelled = false;
   int syncCalls = 0;
+  final List<String> updateNotifications = [];
 
   @override
   Future<bool> requestPermission() async => grantPermission;
+
+  @override
+  Future<bool> areNotificationsEnabled() async => notificationsEnabled;
 
   @override
   Future<void> syncSchedule({
@@ -209,8 +227,52 @@ class FakeReminderService implements ReminderService {
   }
 
   @override
+  Future<void> showUpdateNotification({required String version}) async {
+    updateNotifications.add(version);
+  }
+
+  @override
   Future<void> cancelAll() async {
     cancelled = true;
+  }
+}
+
+class FakeApkDownloader implements ApkDownloader {
+  FakeApkDownloader({this.resultPath = '/cache/updates/RupeeRise-update.apk'});
+
+  String resultPath;
+  int calls = 0;
+
+  @override
+  Future<String> downloadAndVerify({
+    required UpdateInfo update,
+    required void Function(double progress) onProgress,
+  }) async {
+    calls++;
+    onProgress(0.5);
+    onProgress(1.0);
+    return resultPath;
+  }
+}
+
+class FakeApkInstaller implements ApkInstaller {
+  FakeApkInstaller({this.canInstall = true});
+
+  bool canInstall;
+  final List<String> installedPaths = [];
+  int openedSettings = 0;
+
+  @override
+  Future<bool> canInstallPackages() async => canInstall;
+
+  @override
+  Future<void> openInstallPermissionSettings() async {
+    openedSettings++;
+  }
+
+  @override
+  Future<void> installApk(String filePath) async {
+    installedPaths.add(filePath);
   }
 }
 

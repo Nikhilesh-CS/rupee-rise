@@ -317,6 +317,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
           final visibleDays = _filteredDays(paidSet);
           final updateInfo = bannerDismissed ? null : updateAsync.valueOrNull;
+          final installState = ref.watch(updateInstallProvider);
 
           return CustomScrollView(
             controller: _scrollController,
@@ -353,6 +354,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
                         child: _UpdateBanner(
                           updateInfo: updateInfo,
+                          installState: installState,
                           onDismiss: () =>
                               ref
                                       .read(
@@ -360,9 +362,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                       )
                                       .state =
                                   true,
-                          onOpen: () => ref
-                              .read(externalLauncherProvider)
-                              .launchHttpsUri(updateInfo.releaseUrl),
+                          onStartUpdate: () => ref
+                              .read(updateInstallProvider.notifier)
+                              .startUpdate(updateInfo),
+                          onAllowAndInstall: () => ref
+                              .read(updateInstallProvider.notifier)
+                              .requestPermissionAndInstall(),
+                          onRetryInstall: () => ref
+                              .read(updateInstallProvider.notifier)
+                              .retryInstall(),
                         ),
                       ),
                     if (!isLaunched)
@@ -652,49 +660,114 @@ class _CountdownNotice extends StatelessWidget {
 class _UpdateBanner extends StatelessWidget {
   const _UpdateBanner({
     required this.updateInfo,
+    required this.installState,
     required this.onDismiss,
-    required this.onOpen,
+    required this.onStartUpdate,
+    required this.onAllowAndInstall,
+    required this.onRetryInstall,
   });
 
   final UpdateInfo updateInfo;
+  final UpdateInstallState installState;
   final VoidCallback onDismiss;
-  final VoidCallback onOpen;
+  final VoidCallback onStartUpdate;
+  final VoidCallback onAllowAndInstall;
+  final VoidCallback onRetryInstall;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final canDismiss = installState is! UpdateInstallDownloading;
+
+    final (title, actionLabel, onAction) = switch (installState) {
+      UpdateInstallDownloading(:final progress) => (
+        progress > 0
+            ? 'Downloading ${updateInfo.latestVersion} (${(progress * 100).round()}%)'
+            : 'Downloading ${updateInfo.latestVersion}...',
+        null,
+        null,
+      ),
+      UpdateInstallNeedsPermission() => (
+        'Allow RupeeRise once to install updates.',
+        'Allow',
+        onAllowAndInstall,
+      ),
+      UpdateInstallReady() => (
+        '${updateInfo.latestVersion} ready to install.',
+        'Install',
+        onRetryInstall,
+      ),
+      UpdateInstallError(:final message) => (message, 'Retry', onStartUpdate),
+      UpdateInstallIdle() => (
+        'New version available (${updateInfo.latestVersion}).',
+        'Update',
+        onStartUpdate,
+      ),
+    };
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+      padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
       decoration: BoxDecoration(
         color: const Color(0x22FDE047),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.cyberYellow),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(Icons.system_update_rounded, color: AppColors.cyberYellow),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'New version available (${updateInfo.latestVersion}).',
-              style: textTheme.bodyMedium?.copyWith(color: AppColors.white),
-            ),
-          ),
-          TextButton(
-            onPressed: onOpen,
-            child: const Text(
-              'Download',
-              style: TextStyle(
+          Row(
+            children: [
+              const Icon(
+                Icons.system_update_rounded,
                 color: AppColors.cyberYellow,
-                fontWeight: FontWeight.w700,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: textTheme.bodyMedium?.copyWith(color: AppColors.white),
+                ),
+              ),
+              if (actionLabel != null && onAction != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.cyberYellow,
+                      foregroundColor: AppColors.onyx,
+                      shape: const StadiumBorder(),
+                      minimumSize: const Size(48, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                    ),
+                    onPressed: onAction,
+                    child: Text(
+                      actionLabel,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              if (canDismiss)
+                IconButton(
+                  tooltip: 'Dismiss',
+                  onPressed: onDismiss,
+                  icon: const Icon(Icons.close_rounded, color: AppColors.white),
+                ),
+            ],
+          ),
+          if (installState case UpdateInstallDownloading(:final progress)) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+              child: LinearProgressIndicator(
+                value: progress > 0 ? progress : null,
+                minHeight: 6,
+                backgroundColor: AppColors.gray,
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  AppColors.cyberYellow,
+                ),
               ),
             ),
-          ),
-          IconButton(
-            tooltip: 'Dismiss',
-            onPressed: onDismiss,
-            icon: const Icon(Icons.close_rounded, color: AppColors.white),
-          ),
+          ],
         ],
       ),
     );

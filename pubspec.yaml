@@ -1,13 +1,14 @@
 name: rupee_rise
 description: "RupeeRise — 2027 savings challenge (Rs 1 to Rs 365, total Rs 66,795)."
 publish_to: 'none'
-version: 1.0.2+3
+version: 1.0.3+4
 
 environment:
   sdk: ^3.8.1
 
 dependencies:
   cloud_firestore: 5.6.12
+  crypto: 3.0.6
   firebase_app_check: 0.3.2+10
   firebase_auth: 5.7.0
   firebase_core: 3.15.2
@@ -20,8 +21,10 @@ dependencies:
   google_sign_in: 6.3.0
   http: 1.4.0
   package_info_plus: 8.3.0
+  path_provider: 2.1.5
   timezone: 0.10.0
   url_launcher: 6.3.1
+  workmanager: 0.6.0
 
 dev_dependencies:
   flutter_test:

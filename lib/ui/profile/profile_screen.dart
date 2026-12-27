@@ -508,6 +508,70 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   const SizedBox(height: 14),
                   _SectionCard(
+                    eyebrow: 'App updates',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'RupeeRise checks for new releases in the background and verifies every download with SHA-256 before installing.',
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: AppColors.subHeaderOnDark,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        PillButton(
+                          label: 'Check for updates',
+                          variant: PillButtonVariant.black,
+                          icon: Icons.system_update_rounded,
+                          onPressed: () async {
+                            ref
+                                    .read(
+                                      updateBannerDismissedProvider.notifier,
+                                    )
+                                    .state =
+                                false;
+                            ref.invalidate(updateInfoProvider);
+                            final latest = await ref.read(
+                              updateInfoProvider.future,
+                            );
+                            if (!mounted) {
+                              return;
+                            }
+                            if (latest == null) {
+                              _showSnack('You are on the latest version.');
+                            } else {
+                              ref.read(shellTabIndexProvider.notifier).state =
+                                  0;
+                              _showSnack(
+                                'Update ${latest.latestVersion} is ready on Home.',
+                              );
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                        PillButton(
+                          label: 'Enable update notifications',
+                          variant: PillButtonVariant.outline,
+                          icon: Icons.notifications_active_outlined,
+                          onPressed: () async {
+                            final granted = await ref
+                                .read(reminderServiceProvider)
+                                .requestPermission();
+                            if (!mounted) {
+                              return;
+                            }
+                            _showSnack(
+                              granted
+                                  ? 'You will be notified when a new version is released.'
+                                  : 'Allow notifications in Settings to get update alerts.',
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  _SectionCard(
                     eyebrow: 'Your data',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
