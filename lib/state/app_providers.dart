@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rupee_rise/model/app_settings.dart';
+import 'package:rupee_rise/repository/apk_updater.dart';
 import 'package:rupee_rise/repository/local_store.dart';
 import 'package:rupee_rise/repository/reminder_service.dart';
 import 'package:rupee_rise/repository/update_checker.dart';
@@ -20,6 +22,14 @@ final reminderServiceProvider = Provider<ReminderService>(
 
 final updateCheckerProvider = Provider<UpdateChecker>(
   (ref) => GitHubReleaseUpdateChecker(),
+);
+
+final apkDownloaderProvider = Provider<ApkDownloader>(
+  (ref) => HttpApkDownloader(),
+);
+
+final apkInstallerProvider = Provider<ApkInstaller>(
+  (ref) => const MethodChannelApkInstaller(),
 );
 
 /// Device-only UPI ID and setup completion state.
@@ -109,12 +119,133 @@ class ReminderSettingsController extends AsyncNotifier<ReminderSettings> {
   }
 }
 
-/// One-shot non-blocking update check against the latest GitHub Release.
+/// Non-blocking update check against the latest GitHub Release.
 final updateInfoProvider = FutureProvider<UpdateInfo?>((ref) {
   return ref.watch(updateCheckerProvider).checkForUpdate();
 });
 
 final updateBannerDismissedProvider = StateProvider<bool>((ref) => false);
+
+/// State of the in-app 1-tap APK downloader and Android installer handoff.
+@immutable
+sealed class UpdateInstallState {
+  const UpdateInstallState();
+}
+
+final class UpdateInstallIdle extends UpdateInstallState {
+  const UpdateInstallIdle();
+}
+
+final class UpdateInstallDownloading extends UpdateInstallState {
+  const UpdateInstallDownloading(this.progress);
+
+  final double progress;
+}
+
+final class UpdateInstallNeedsPermission extends UpdateInstallState {
+  const UpdateInstallNeedsPermission(this.filePath);
+
+  final String filePath;
+}
+
+final class UpdateInstallReady extends UpdateInstallState {
+  const UpdateInstallReady(this.filePath);
+
+  final String filePath;
+}
+
+final class UpdateInstallError extends UpdateInstallState {
+  const UpdateInstallError(this.message);
+
+  final String message;
+}
+
+final updateInstallProvider =
+    NotifierProvider<UpdateInstallController, UpdateInstallState>(
+      UpdateInstallController.new,
+    );
+
+class UpdateInstallController extends Notifier<UpdateInstallState> {
+  String? _downloadedPath;
+
+  @override
+  UpdateInstallState build() => const UpdateInstallIdle();
+
+  Future<void> startUpdate(UpdateInfo update) async {
+    if (state is UpdateInstallDownloading) {
+      return;
+    }
+
+    // If an older GitHub release lacked a direct APK URL or SHA-256 digest,
+    // safely fall back to opening the release page externally.
+    if (!update.canDirectInstall) {
+      await ref
+          .read(externalLauncherProvider)
+          .launchHttpsUri(update.releaseUrl);
+      return;
+    }
+
+    state = const UpdateInstallDownloading(0);
+    try {
+      final path = await ref
+          .read(apkDownloaderProvider)
+          .downloadAndVerify(
+            update: update,
+            onProgress: (progress) {
+              state = UpdateInstallDownloading(progress);
+            },
+          );
+      _downloadedPath = path;
+      await _launchInstallerOrAskPermission(path);
+    } on ApkUpdateException catch (e) {
+      state = UpdateInstallError(e.message);
+    } catch (_) {
+      state = const UpdateInstallError(
+        'Could not download the update right now. Try again.',
+      );
+    }
+  }
+
+  Future<void> requestPermissionAndInstall() async {
+    final path = _downloadedPath;
+    if (path == null) {
+      state = const UpdateInstallIdle();
+      return;
+    }
+    final installer = ref.read(apkInstallerProvider);
+    final allowed = await installer.canInstallPackages();
+    if (!allowed) {
+      await installer.openInstallPermissionSettings();
+      state = UpdateInstallReady(path);
+      return;
+    }
+    await _launchInstallerOrAskPermission(path);
+  }
+
+  Future<void> retryInstall() async {
+    final path = _downloadedPath;
+    if (path == null) {
+      state = const UpdateInstallIdle();
+      return;
+    }
+    await _launchInstallerOrAskPermission(path);
+  }
+
+  Future<void> _launchInstallerOrAskPermission(String path) async {
+    final installer = ref.read(apkInstallerProvider);
+    final allowed = await installer.canInstallPackages();
+    if (!allowed) {
+      state = UpdateInstallNeedsPermission(path);
+      return;
+    }
+    try {
+      await installer.installApk(path);
+      state = UpdateInstallReady(path);
+    } on ApkUpdateException catch (e) {
+      state = UpdateInstallError(e.message);
+    }
+  }
+}
 
 /// Controls whether the ~2s cold-start intro animation has finished this session.
 final introCompletedProvider = StateProvider<bool>((ref) => false);

@@ -25,6 +25,8 @@ class GitHubReleaseUpdateChecker implements UpdateChecker {
   static final RegExp _repoPattern = RegExp(
     r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$',
   );
+  static final RegExp _sha256Pattern = RegExp(r'\b([a-fA-F0-9]{64})\b');
+  static const String apkAssetName = 'RupeeRise.apk';
 
   final http.Client _client;
   final bool _ownsClient;
@@ -77,7 +79,14 @@ class GitHubReleaseUpdateChecker implements UpdateChecker {
         return null;
       }
 
-      return UpdateInfo(latestVersion: tagName, releaseUrl: releaseUri);
+      final (apkUri, sha256) = _extractVerifiedApk(decoded);
+
+      return UpdateInfo(
+        latestVersion: tagName,
+        releaseUrl: releaseUri,
+        apkDownloadUrl: apkUri,
+        sha256: sha256,
+      );
     } catch (_) {
       return null;
     } finally {
@@ -85,5 +94,52 @@ class GitHubReleaseUpdateChecker implements UpdateChecker {
         _client.close();
       }
     }
+  }
+
+  (Uri?, String?) _extractVerifiedApk(Map<String, Object?> releaseJson) {
+    final allowedPrefix = 'https://github.com/$_githubRepo/releases/download/';
+    final rawAssets = releaseJson['assets'];
+    Uri? apkUri;
+    String? sha256;
+
+    if (rawAssets is List<Object?>) {
+      for (final item in rawAssets) {
+        if (item is! Map<String, Object?>) {
+          continue;
+        }
+        if (item['name'] != apkAssetName) {
+          continue;
+        }
+        final url = item['browser_download_url'];
+        if (url is String && url.startsWith(allowedPrefix)) {
+          final parsed = Uri.tryParse(url);
+          if (parsed != null && parsed.scheme == 'https') {
+            apkUri = parsed;
+          }
+        }
+        final digest = item['digest'];
+        if (digest is String) {
+          final stripped = digest.startsWith('sha256:')
+              ? digest.substring(7)
+              : digest;
+          if (_sha256Pattern.hasMatch(stripped) && stripped.length == 64) {
+            sha256 = stripped.toLowerCase();
+          }
+        }
+        break;
+      }
+    }
+
+    if (sha256 == null) {
+      final body = releaseJson['body'];
+      if (body is String) {
+        final match = _sha256Pattern.firstMatch(body);
+        if (match != null) {
+          sha256 = match.group(1)?.toLowerCase();
+        }
+      }
+    }
+
+    return (apkUri, sha256);
   }
 }

@@ -1,7 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Requested at runtime only when the user turns daily reminders ON. Exact alarms are intentionally not declared. -->
+    <!-- Requested at runtime only when the user turns reminders or update alerts ON. Exact alarms are intentionally not declared. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Needed only for the in-app Update button to hand a SHA-256 verified APK to Android's package installer. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:label="RupeeRise"
@@ -29,6 +31,17 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
@@ -44,7 +57,7 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="upi" android:host="pay" />
         </intent>
-        <!-- Required to open the GitHub Releases download page from the update banner -->
+        <!-- Required to open release links as a fallback -->
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
